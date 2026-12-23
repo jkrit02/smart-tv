@@ -10,7 +10,7 @@ A home screen for Android TV that replaces the vendor's. It puts what you're wat
 
 - **Home**: the first few Continue Watching items, and tiles that open an app or a TV input.
 - **Watch**: something new from your Jellyfin: the latest movies and shows, and movies you haven't seen.
-- **Apps**: every app on the TV.
+- **Apps**: every app on the TV. Hide the ones you don't use, or [turn off](docs/tv.md#turning-apps-off) the ones that came with the TV and you don't want.
 - **Search**: finds a movie or show in your Jellyfin, or an app on the TV, by name.
 - **Settings**: name the TV, choose a theme and a 12 or 24-hour clock, and more; or update the app with **Update now**. See [Settings](docs/tv.md#settings).
 

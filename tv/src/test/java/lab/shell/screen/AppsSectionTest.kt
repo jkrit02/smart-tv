@@ -45,8 +45,8 @@ class AppsSectionTest {
     }
 
     @Test
-    fun `the last button opens a page of every App, shown or hidden`() {
-        assertEquals(Opening.Page(SettingsPage.Apps), apps(hiding(netflix)).contentPane.last().opens)
+    fun `a button after the Apps opens a page of every App, shown or hidden`() {
+        assertEquals(pageButtons, apps(hiding(netflix)).contentPane.takeLast(2).map { it.opens })
 
         val page = apps(hiding(netflix), openPage)
 
@@ -70,7 +70,7 @@ class AppsSectionTest {
 
     @Test
     fun `with every App hidden the button to bring them back is still there`() {
-        assertEquals(listOf(Opening.Page(SettingsPage.Apps)), apps(hiding(jellyfin, netflix, youTube)).contentPane.map { it.opens })
+        assertEquals(pageButtons, apps(hiding(jellyfin, netflix, youTube)).contentPane.map { it.opens })
     }
 
     @Test
@@ -78,7 +78,20 @@ class AppsSectionTest {
         val screen = apps(ShellSettings(), openPage, ViewerAction.Back)
 
         assertEquals(null, screen.page)
-        assertEquals(Focus.OnTile(Section.Apps, screen.contentPane.last().key), screen.focus)
+        assertEquals(Focus.OnTile(Section.Apps, pageKey(SettingsPage.Apps)), screen.focus)
+    }
+
+    @Test
+    fun `the page to turn Apps off has those that came with the TV first, and OK opens the TV's page about one`() {
+        val page = turnOff(AppToTurnOff(jellyfin, isOff = false, cameWithTv = false), AppToTurnOff(youTube, isOff = true, cameWithTv = true), AppToTurnOff(netflix, isOff = false, cameWithTv = true))
+
+        assertEquals(listOf("Came with the TV", "Turned off", "Installed later"), page.contentPane.map { it.detail })
+        assertEquals(listOf(netflix, youTube, jellyfin).map { Opening.AppDetails(it.packageName) }, page.contentPane.map { it.opens })
+    }
+
+    @Test
+    fun `the page to turn Apps off has something on it even with none`() {
+        assertEquals(listOf(null), turnOff().contentPane.map { it.opens })
     }
 
     @Test
@@ -91,6 +104,13 @@ class AppsSectionTest {
 
         assertEquals(List(4) { Backdrop.Image("/b") }, all)
     }
+
+    private val pageButtons = listOf(Opening.Page(SettingsPage.Apps), Opening.Page(SettingsPage.TurnOffApps))
+
+    private fun turnOff(vararg apps: AppToTurnOff) = screenState(
+        HomeState(), listOf(youTube, jellyfin, netflix), viewerAfter(focus(Section.Apps), ViewerAction.OpenPage(SettingsPage.TurnOffApps)),
+        homeSettings = HomeSettings(appsToTurnOff = apps.toList()),
+    )
 
     private val openPage = ViewerAction.OpenPage(SettingsPage.Apps)
     private val Screen.choices get() = contentPane.map { it as Tile.AppChoice }

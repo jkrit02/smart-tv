@@ -38,6 +38,15 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- What the TV needs, so that the page to turn Apps off leaves it out (ADR-0014): its keyboards, and what shows Inputs
+             and channels. -->
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:host="android.media.tv" android:mimeType="*/*" />
+        </intent>
         <!-- The TV's Inputs, which Settings offers as Launch Tiles. -->
         <intent>
             <action android:name="android.media.tv.TvInputService" />

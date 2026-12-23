@@ -17,6 +17,9 @@ enum class SettingsPage(val title: String, val hint: String, val section: Sectio
 
     /** Which Apps the Apps Section shows, opened from there. */
     Apps("Show or hide apps", "OK shows or hides an app", Section.Apps),
+
+    /** The Apps the viewer may want to turn off, opened from the Apps Section too. */
+    TurnOffApps("Turn off apps", "OK opens the TV's page for an app, to disable or remove it", Section.Apps),
 }
 
 /** What Home and Jellyfin are set to, and could be, for Settings' pages for them. */
@@ -34,6 +37,8 @@ data class HomeSettings(
     val signIn: SignIn? = null,
     /** What the remote's Home button opens. */
     val homeButton: HomeButton = HomeButton(),
+    /** The Apps the TV can do without, for the page to turn them off. */
+    val appsToTurnOff: List<AppToTurnOff> = emptyList(),
 )
 
 /** The key of the button in Settings that opens [page]. */
@@ -95,8 +100,8 @@ internal fun HomeSettings.tiles(page: SettingsPage, themes: List<Tile.Theme>, se
     SettingsPage.Jellyfin -> jellyfinTiles()
     SettingsPage.HomeButton -> homeButton.tiles()
     SettingsPage.SleepTimer -> sleepTimer.tiles()
-    // It's in the Apps Section, which makes its tiles: see appChoices.
-    SettingsPage.Apps -> emptyList()
+    // They're in the Apps Section, which makes their tiles: see appChoices and turnOffChoices.
+    SettingsPage.Apps, SettingsPage.TurnOffApps -> emptyList()
 }
 
 private fun HomeSettings.jellyfinTiles(): List<Tile> {
