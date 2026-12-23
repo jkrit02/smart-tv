@@ -12,11 +12,26 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import lab.shell.MainActivity
 import lab.shell.screen.HomeButton
 import lab.shell.screen.HomeOpens
 import lab.shell.screen.TvHomeScreen
 
 private fun homeIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+
+/**
+ * Opens the Shell from outside it, the same way as the Home button does. Android keeps a home screen apart from other Apps, so
+ * a Shell opened the other way stays open, unseen, beside the one Home opens, and takes twice the memory.
+ */
+fun openShell(context: Context) = context.startActivity(
+    // Named, it wouldn't be opened as a home screen.
+    if (opensAsHome(homeButton(context).opens)) homeIntent().setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+)
+
+/** Whether the Shell is opened as a home screen where Home opens [opens]: [HomeButtonService] opens it as any App. */
+internal fun opensAsHome(opens: HomeOpens) = opens == HomeOpens.ShellAsHome
 
 /** What the Home button opens now. */
 fun homeButton(context: Context): HomeButton {

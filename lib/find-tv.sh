@@ -5,6 +5,8 @@
 #   need_tv           fails with a usage error unless a TV was given
 #   find_tv           sets TV (its IP) and S (its ADB serial), or says why not and returns 1
 #   compiled_as       how the Shell ($PACKAGE) on the TV is compiled: speed, speed-profile, verify, ...
+#   home_opens        the package that the Home button opens on the TV
+#   start_shell       starts the Shell ($PACKAGE) as the Home button would, with any options for am start
 #   usage_error MSG   says MSG and exits 2, the code both scripts give for a TV, ADB or usage problem
 #   show_help         prints the script's leading comment block
 # Reads ADB (default: adb on the PATH, else ~/android-dev/sdk/platform-tools/adb) and SWEEP_WAIT (seconds to
@@ -68,4 +70,17 @@ find_tv() {
 compiled_as() {
   "$ADB" -s "$S" shell dumpsys package dexopt | tr -d '\r' |
     awk -v p="[$PACKAGE]" '$1 == p { f = 1; next } f && /status=/ { sub(/.*status=/, ""); sub(/\].*/, ""); print; exit }'
+}
+
+home_opens() {
+  "$ADB" -s "$S" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME |
+    tr -d '\r' | tail -1 | sed 's,/.*,,'
+}
+
+# Android keeps a home screen apart from other Apps: where the Shell is the home screen, one started by its name stays open beside
+# the one Home opens, and takes twice the memory.
+start_shell() {
+  if [ "$(home_opens)" = "$PACKAGE" ]; then
+    "$ADB" -s "$S" shell am start "$@" -a android.intent.action.MAIN -c android.intent.category.HOME
+  else "$ADB" -s "$S" shell am start "$@" -n "$PACKAGE/.MainActivity"; fi
 }

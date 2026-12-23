@@ -61,10 +61,6 @@ LAUNCHERS="com.google.android.tvlauncher com.google.android.apps.tv.launcherx co
 launchers_where() {  # launchers_where [-d]: the known launchers installed (-d: and disabled)
   tv pm list packages "$@" | tr -d '\r' | sed -n 's/^package://p' | grep -xF "$(tr ' ' '\n' <<<"$LAUNCHERS")" || true
 }
-home_opens() {
-  tv cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME |
-    tr -d '\r' | tail -1 | sed 's,/.*,,'
-}
 
 # The Shell's accessibility service, which opens it with the Home button; other Apps may have services on too, in one list
 # parted by colons.
@@ -196,7 +192,7 @@ esac
 # Nothing about the TV's own home screen is touched until the Shell is seen to run on this TV, and to keep running.
 # am start warns, and succeeds, when the Shell is already in front; it says Error when it can't start it, and
 # not every Android then exits non-zero.
-if ! started=$(tv am start -n "$PACKAGE/.MainActivity" 2>&1) || grep -q '^Error' <<<"$started"; then
+if ! started=$(start_shell 2>&1) || grep -q '^Error' <<<"$started"; then
   echo "The Shell didn't start, so the TV keeps its own home screen: $(tr -d '\r' <<<"$started")" >&2
   exit 1
 fi

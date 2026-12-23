@@ -88,7 +88,8 @@ tv() { "$ADB" -s "$S" shell "$@"; }
 measure() {
   local d="$1" sampler
   mkdir -p "$d"; : > "$d/meminfo.txt"
-  tv am start -S -W -n "$PACKAGE/.MainActivity" >/dev/null
+  tv am force-stop "$PACKAGE"
+  start_shell -W >/dev/null
   sleep 5  # settle: prewarm and the first home-document fetch
   tv dumpsys gfxinfo "$PACKAGE" reset >/dev/null
   ( while [ ! -e "$d/.stop" ]; do tv dumpsys meminfo "$PACKAGE" >> "$d/meminfo.txt" 2>/dev/null || true; sleep 1; done ) &

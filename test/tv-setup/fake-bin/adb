@@ -92,6 +92,7 @@ case "$cmd" in
         if [ -e "$FAKE_TV/wont-start" ]; then echo "Starting: Intent { cmp=lab.shell/.MainActivity }"
           echo "Error type 3"; echo "Error: Activity class {lab.shell/lab.shell.MainActivity} does not exist."
         else echo "Starting: Intent { cmp=lab.shell/.MainActivity }"; fi ;;
+      "am force-stop lab.shell") ;;
       "am start"*) echo "Starting: Intent { ... }" ;;
       "getprop ro.serialno") cat "$FAKE_TV/serial" 2>/dev/null || echo FAKESERIAL ;;
       # what budget-check.sh measures with: frame stats and memory as captured from the TV, and the D-pad walk
