@@ -4,121 +4,114 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.URLEncoder
+import java.time.Duration
 import java.time.Instant
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.TimeSource
 
-/**
- * How Jellyfin is reached: its address, a user's [token], and that user, whose partly watched items and next episodes are
- * Continue Watching, but for those of nothing watched within [keptFor]. While they've been asked for within [inUseFor],
- * Jellyfin is asked for the partly watched items every [pollInterval], and for the next episodes, which cost it more to
- * work out, every [nextUpInterval] and whenever the partly watched items change. An answer taking longer than [timeout]
- * counts as a failure.
- */
-data class JellyfinSettings(
-    val url: String,
-    val token: String,
-    val userId: String,
-    val pollInterval: Duration = DEFAULT_POLL_INTERVAL,
-    val timeout: Duration = 5.seconds,
-    val inUseFor: Duration = DEFAULT_IN_USE_FOR,
-    val keptFor: Duration = DEFAULT_KEPT_FOR,
-    val nextUpInterval: Duration = 1.minutes,
-) {
-    companion object {
-        /** Often enough that a position from playback is there soon after the viewer returns to the Shell. */
-        val DEFAULT_POLL_INTERVAL = 5.seconds
-
-        /** A little more than the wait between two documents (15 s in the foreground), so it's never paused between them. */
-        val DEFAULT_IN_USE_FOR = 20.seconds
-
-        /** Long enough for a series watched now and then, short enough that what was given up on goes. */
-        val DEFAULT_KEPT_FOR = 28.days
-    }
-}
-
-/**
- * GETs from one server, by Android's HTTP client on the TV. Anything but a 200 whose whole body comes in time throws. It
- * blocks, so it's called off the main thread.
- */
-fun interface HttpGet {
-    /** The body of the answer to [pathAndQuery] (e.g. `/metrics`), asked with [headers]. */
-    fun getBytes(pathAndQuery: String, vararg headers: Pair<String, String>): ByteArray
-}
-
-/** The Jellyfin adapter: the calls Continue Watching, the [Library], Search and the Screensaver's [LibraryArt] make to Jellyfin's HTTP API through [http], and nothing else. */
-internal class Jellyfin(settings: JellyfinSettings, private val http: HttpGet) {
+/** The Jellyfin adapter: the calls to Jellyfin's HTTP API, made through [http]. [watching] is called from one thread at a time. */
+internal class Jellyfin(private val settings: MediaServerSettings, private val http: HttpGet, private val warn: (String) -> Unit) : MediaServer {
+    private val userId = settings.userId
     private val authorization = "Authorization" to """MediaBrowser Token="${settings.token}""""
 
-    /** The partly watched videos of the user [userId], most recently watched first, as Jellyfin orders them. */
-    fun resumeItems(userId: String): List<JellyfinItem> {
+    /** The next episodes Jellyfin last gave, for which partly watched items, and when it was asked. Touched only by [watching]. */
+    private var nextEpisodes = emptyList<Watched>()
+    private var nextEpisodesFor: Set<String>? = null
+    private var nextEpisodesAsked = TimeSource.Monotonic.markNow()
+
+    override fun watching(): List<MediaItem> {
+        val since = Instant.now().minus(Duration.ofMillis(settings.keptFor.inWholeMilliseconds))
+        val partlyWatched = resumeItems().map { Watched(it, it.userData?.lastPlayed) }
+        // An episode finished leaves the partly watched items, so its series' next one shows at the same poll.
+        val ids = partlyWatched.mapTo(HashSet()) { it.item.id }
+        if (ids != nextEpisodesFor || nextEpisodesAsked.elapsedNow() >= settings.nextUpInterval) {
+            nextEpisodesFor = ids
+            nextEpisodesAsked = TimeSource.Monotonic.markNow()
+            // Without them the partly watched items are still worth showing, up to date.
+            runCatching { nextEpisodes(since) }.onSuccess { nextEpisodes = it }
+                .onFailure { warn("Couldn't read the next episodes from Jellyfin, so the last ones stay: $it") }
+        }
+        return (partlyWatched + nextEpisodes)
+            // An item Jellyfin gives no date for stays, after those it does.
+            .filter { it.at == null || it.at >= since }
+            .sortedByDescending { it.at ?: Instant.MIN }
+            // One tile a series: the episode it was last left at.
+            .distinctBy { it.item.seriesId ?: it.item.id }
+            .map { it.item.toMediaItem() }
+    }
+
+    /** An item and when it, or for a next episode its series, was last watched. */
+    private class Watched(val item: JellyfinItem, val at: Instant?)
+
+    /**
+     * The next episode of each series watched since [since]. It hasn't been watched itself, so its date is that of
+     * the last episode of its series to be finished.
+     */
+    private fun nextEpisodes(since: Instant): List<Watched> {
+        val next = nextUp(since)
+        if (next.isEmpty()) return emptyList()
+        val finished = HashMap<String, Instant>()
+        for (episode in lastFinishedEpisodes()) {
+            val at = episode.userData?.lastPlayed ?: continue
+            finished.merge(episode.seriesId ?: continue, at, ::maxOf)
+        }
+        return next.mapNotNull { episode -> finished[episode.seriesId]?.let { Watched(episode, it) } }
+    }
+
+    /** The user's partly watched videos, most recently watched first, as Jellyfin orders them. */
+    private fun resumeItems(): List<JellyfinItem> {
         val query = "userId=${encode(userId)}&mediaTypes=Video&enableUserData=true" +
             "&$IMAGES_QUERY"
         return items("/UserItems/Resume?$query")
     }
 
     /**
-     * The next episode to watch of each series the user [userId] has watched an episode of since [since], leaving out one
+     * The next episode to watch of each series the user has watched an episode of since [since], leaving out one
      * that's partly watched, as [resumeItems] has it.
      */
-    fun nextUp(userId: String, since: Instant): List<JellyfinItem> = items(
+    private fun nextUp(since: Instant): List<JellyfinItem> = items(
         "/Shows/NextUp?userId=${encode(userId)}&nextUpDateCutoff=${encode(since.toString())}" +
             "&enableResumable=false&disableFirstEpisode=true&enableUserData=true&$IMAGES_QUERY",
     )
 
-    /** The episodes the user [userId] finished last, most recent first, enough of them to tell when each series was watched. */
-    fun lastFinishedEpisodes(userId: String): List<JellyfinItem> = items(
+    /** The episodes the user finished last, most recent first, enough of them to tell when each series was watched. */
+    private fun lastFinishedEpisodes(): List<JellyfinItem> = items(
         "/Items?userId=${encode(userId)}&recursive=true&includeItemTypes=Episode&filters=IsPlayed" +
             "&sortBy=DatePlayed&sortOrder=Descending&limit=500&enableUserData=true&enableImages=false",
     )
 
-    /** The movies and series the user [userId] may see whose title matches [term], best match first, as Jellyfin orders them. */
-    fun search(userId: String, term: String): List<JellyfinItem> = items(
+    override fun search(term: String): List<MediaItem> = mediaItems(
         "/Items?userId=${encode(userId)}&searchTerm=${encode(term)}&recursive=true&includeItemTypes=Movie,Series" +
             "&limit=$MOST_FOUND&enableTotalRecordCount=false&enableUserData=false&enableImages=false",
     )
 
-    /** The [limit] unwatched movies last added, newest first. */
-    fun newFilms(userId: String, limit: Int): List<JellyfinItem> = items(unwatchedFilms(userId) + "&sortBy=DateCreated&sortOrder=Descending&limit=$limit")
+    override fun newFilms(limit: Int): List<MediaItem> = mediaItems(unwatchedFilms() + "&sortBy=DateCreated&sortOrder=Descending&limit=$limit")
 
-    /** [limit] unwatched movies picked at random: others every time it's asked. */
-    fun someFilms(userId: String, limit: Int): List<JellyfinItem> = items(unwatchedFilms(userId) + "&sortBy=Random&limit=$limit")
+    override fun someFilms(limit: Int): List<MediaItem> = mediaItems(unwatchedFilms() + "&sortBy=Random&limit=$limit")
 
-    /** Those of the movies [ids] that are still there and unwatched, in no given order. */
-    fun stillUnwatched(userId: String, ids: List<String>): List<JellyfinItem> =
-        items(unwatchedFilms(userId) + "&ids=${encode(ids.joinToString(","))}")
+    override fun stillUnwatched(ids: List<String>): List<MediaItem> =
+        mediaItems(unwatchedFilms() + "&ids=${encode(ids.joinToString(","))}")
 
-    private fun unwatchedFilms(userId: String) = library(userId, "Movie") + "&filters=IsUnplayed"
+    private fun unwatchedFilms() = library("Movie") + "&filters=IsUnplayed"
 
-    /** The [limit] series that last had an episode added, latest first, each with how many of its episodes are unwatched. */
-    fun latestSeries(userId: String, limit: Int): List<JellyfinItem> =
-        items(library(userId, "Series") + "&sortBy=DateLastContentAdded&sortOrder=Descending&limit=$limit")
+    override fun latestSeries(limit: Int): List<MediaItem> =
+        mediaItems(library("Series") + "&sortBy=DateLastContentAdded&sortOrder=Descending&limit=$limit")
 
-    private fun library(userId: String, type: String) =
+    private fun library(type: String) =
         "/Items?userId=${encode(userId)}&recursive=true&includeItemTypes=$type&collapseBoxSetItems=false" +
             "&enableUserData=true&enableImageTypes=${JellyfinImageType.Primary.apiName}&imageTypeLimit=1"
-    /** Movies and series with a backdrop image that the user [userId] may see, a handful in random order, for the Screensaver. */
-    fun anyWithBackdrops(userId: String): List<JellyfinItem> = items(
+
+    override fun anyWithBackdrops(): List<MediaItem> = mediaItems(
         "/Items?userId=${encode(userId)}&recursive=true&includeItemTypes=Movie,Series&imageTypes=Backdrop&collapseBoxSetItems=false" +
             "&sortBy=Random&limit=50&enableUserData=false&$IMAGES_QUERY",
     )
 
+    private fun mediaItems(pathAndQuery: String) = items(pathAndQuery).map { it.toMediaItem() }
+
     private fun items(pathAndQuery: String): List<JellyfinItem> =
         JellyfinJson.decodeFromString<ItemsResult>(http.getBytes(pathAndQuery, authorization).decodeToString()).items
 
-    /**
-     * The bytes of [image], as JPEG at most [maxWidth] px wide, which is far fewer bytes than an original 4K backdrop
-     * image.
-     */
-    fun image(image: JellyfinImage, maxWidth: Int): ByteArray =
-        http.getBytes(
-            "/Items/${encode(image.itemId)}/Images/${image.type.apiName}?tag=${encode(image.tag)}&maxWidth=$maxWidth&format=Jpg",
-            authorization,
-        )
-
-    private fun encode(value: String) = URLEncoder.encode(value, "UTF-8") // Android 11 has no overload taking a Charset
+    override fun image(image: MediaImage, maxWidth: Int): ByteArray = http.getBytes("${image.path}&maxWidth=$maxWidth&format=Jpg", authorization)
 
     private companion object {
         /** Enough for any title's few words; a search that finds more is better typed further. */
@@ -131,8 +124,11 @@ internal class Jellyfin(settings: JellyfinSettings, private val http: HttpGet) {
     }
 }
 
-/** One of an item's images. Jellyfin gives it a new [tag] whenever it changes. */
-internal data class JellyfinImage(val itemId: String, val type: JellyfinImageType, val tag: String)
+internal fun encode(value: String): String = URLEncoder.encode(value, "UTF-8") // Android 11 has no overload taking a Charset
+
+/** One of an item's images, at most as wide as asked for. Jellyfin gives it a new [tag] whenever it changes. */
+private fun jellyfinImage(itemId: String, type: JellyfinImageType, tag: String) =
+    MediaImage("/Items/${encode(itemId)}/Images/${type.apiName}?tag=${encode(tag)}")
 
 /**
  * The kinds of Jellyfin image artwork is made from, by the name Jellyfin's API gives each. Jellyfin's
@@ -188,18 +184,39 @@ internal data class JellyfinItem(
      * The image its artwork is made from: its own backdrop image, else (for an episode) its series' backdrop
      * image, else its Thumb or Primary image (an episode's Primary is a still from it), else none.
      */
-    val art: JellyfinImage? get() =
-        backdropImageTags.firstOrNull()?.let { JellyfinImage(id, JellyfinImageType.BackdropImage, it) }
+    val art: MediaImage? get() =
+        backdropImageTags.firstOrNull()?.let { jellyfinImage(id, JellyfinImageType.BackdropImage, it) }
             ?: parentBackdropItemId?.let { parent ->
-                parentBackdropImageTags.firstOrNull()?.let { JellyfinImage(parent, JellyfinImageType.BackdropImage, it) }
+                parentBackdropImageTags.firstOrNull()?.let { jellyfinImage(parent, JellyfinImageType.BackdropImage, it) }
             }
             ?: tagged(JellyfinImageType.Thumb)
             ?: tagged(JellyfinImageType.Primary)
 
     /** The upright image of a movie or series, or null if it has none. */
-    val cover: JellyfinImage? get() = tagged(JellyfinImageType.Primary)
+    val cover: MediaImage? get() = tagged(JellyfinImageType.Primary)
 
-    private fun tagged(type: JellyfinImageType) = imageTags[type.apiName]?.let { JellyfinImage(id, type, it) }
+    fun toMediaItem() = MediaItem(
+        id = id,
+        name = name,
+        type = when (type) {
+            JellyfinItemType.Episode -> MediaItemType.Episode
+            JellyfinItemType.Series -> MediaItemType.Series
+            else -> MediaItemType.Movie
+        },
+        seriesName = seriesName,
+        seriesId = seriesId,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        year = year,
+        length = runTimeTicks?.takeIf { it > 0 }?.ticks,
+        position = (userData?.playbackPositionTicks ?: 0).ticks,
+        fractionWatched = userData?.playedPercentage?.let { it / 100 },
+        unwatchedEpisodes = userData?.unplayedItemCount,
+        art = art,
+        cover = cover,
+    )
+
+    private fun tagged(type: JellyfinImageType) = imageTags[type.apiName]?.let { jellyfinImage(id, type, it) }
 
     @Serializable
     data class UserData(
@@ -214,3 +231,6 @@ internal data class JellyfinItem(
         val lastPlayed: Instant? get() = lastPlayedDate?.let { runCatching { Instant.parse(it) }.getOrNull() }
     }
 }
+
+/** This many of Jellyfin's ticks, of 100 ns. */
+private val Long.ticks get() = (this / 10).microseconds

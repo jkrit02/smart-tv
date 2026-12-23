@@ -25,7 +25,7 @@ class LibraryTest {
     @Volatile private var today = LocalDate.of(2026, 1, 5)
 
     private fun library(test: suspend CoroutineScope.(Library<String>) -> Unit) = runBlocking {
-        val settings = JellyfinSettings("http://192.168.1.5:8096", FakeJellyfin.TOKEN, FakeJellyfin.USER_ID, pollInterval = 10.milliseconds, inUseFor = 1.minutes)
+        val settings = MediaServerSettings(MediaServerKind.Jellyfin, "http://192.168.1.5:8096", FakeJellyfin.TOKEN, FakeJellyfin.USER_ID, pollInterval = 10.milliseconds, inUseFor = 1.minutes)
         val library = Library(
             settings, jellyfin,
             decodeArt = { bytes -> bytes.decodeToString().takeIf { it.startsWith("image") } },
@@ -52,7 +52,7 @@ class LibraryTest {
     private fun film(name: String) = movie(name.lowercase(), name, runTimeMinutes = 169, watchedMinutes = 0)
 
     private fun watched(id: String, seriesId: String? = null) = WatchedItem<String>(
-        ContinueWatchingItem(JellyfinItemId(id), id, "", 0f), ArtworkSource(id, null), seriesId?.let(::JellyfinItemId),
+        ContinueWatchingItem(MediaItemId(id), id, "", 0f, show = seriesId?.let(::MediaItemId)), ArtworkSource(id, null),
     )
 
     @Test

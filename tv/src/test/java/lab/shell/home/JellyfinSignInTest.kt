@@ -1,5 +1,6 @@
 package lab.shell.home
 
+import lab.shell.document.MediaServerKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -48,7 +49,7 @@ class JellyfinSignInTest {
         val states = signIn.signIn(listOf(jellyfin.url)).toList()
 
         assertEquals(
-            listOf(SignIn.Reaching, SignIn.Approve("Media", "123451"), SignIn.Connected(JellyfinConnection(jellyfin.url, "Media", "u1", "sam", "t0ken"))),
+            listOf(SignIn.Reaching, SignIn.Approve("Media", "123451"), SignIn.Connected(MediaServerConnection(MediaServerKind.Jellyfin, jellyfin.url, "Media", "u1", "sam", "t0ken"))),
             states,
         )
     }
@@ -123,18 +124,30 @@ class JellyfinSignInTest {
     @Test
     fun `the connection is kept on the TV until it's disconnected, which forgets its token`() {
         val prefs = InMemoryPreferences()
-        val connection = JellyfinConnection("http://192.168.1.5:8096", "Media", "u1", "sam", "t0ken")
-        JellyfinConnectionStore(prefs).save(connection)
-        assertEquals(connection, JellyfinConnectionStore(prefs).load())
+        val connection = MediaServerConnection(MediaServerKind.Jellyfin, "http://192.168.1.5:8096", "Media", "u1", "sam", "t0ken")
+        MediaServerConnectionStore(prefs).save(connection)
+        assertEquals(connection, MediaServerConnectionStore(prefs).load())
 
-        JellyfinConnectionStore(prefs).save(null)
+        MediaServerConnectionStore(prefs).save(null)
 
-        assertNull(JellyfinConnectionStore(prefs).load())
+        assertNull(MediaServerConnectionStore(prefs).load())
         assertTrue(prefs.all.isEmpty())
     }
 
     @Test
+    fun `a connection to Plex is kept too, and one kept before there was Plex is still to Jellyfin`() {
+        val plex = MediaServerConnection(MediaServerKind.Plex, "https://plex", "Media", "", "sam", "t0ken", serverId = "m1")
+        val prefs = InMemoryPreferences()
+        MediaServerConnectionStore(prefs).save(plex)
+        assertEquals(plex, MediaServerConnectionStore(prefs).load())
+
+        prefs.edit().clear().putString("url", "http://media").putString("server-name", "Media").putString("user-id", "u1")
+            .putString("user-name", "sam").putString("token", "t0ken").apply()
+        assertEquals(MediaServerConnection(MediaServerKind.Jellyfin, "http://media", "Media", "u1", "sam", "t0ken"), MediaServerConnectionStore(prefs).load())
+    }
+
+    @Test
     fun `a connection's token isn't in its description, which may be logged`() {
-        assertFalse("t0ken" in JellyfinConnection("http://192.168.1.5:8096", "Media", "u1", "sam", "t0ken").toString())
+        assertFalse("t0ken" in MediaServerConnection(MediaServerKind.Jellyfin, "http://192.168.1.5:8096", "Media", "u1", "sam", "t0ken").toString())
     }
 }

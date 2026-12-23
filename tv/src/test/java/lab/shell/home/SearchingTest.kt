@@ -1,11 +1,12 @@
 package lab.shell.home
 
+import lab.shell.document.MediaServerKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import lab.shell.document.FoundItem
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.screen.LibrarySearch
 import lab.shell.screen.Search
 import org.junit.Assert.assertEquals
@@ -15,7 +16,7 @@ import java.util.concurrent.CountDownLatch
 
 class SearchingTest {
     private val jellyfin = FakeServer()
-    private val connection = JellyfinConnection(jellyfin.url, "Jellyfin", "u1", "sam", "secret-token")
+    private val connection = MediaServerConnection(MediaServerKind.Jellyfin, jellyfin.url, "Jellyfin", "u1", "sam", "secret-token")
     private val warnings = mutableListOf<String>()
 
     private suspend fun Searching.done(): Search = withTimeout(5_000) {
@@ -33,7 +34,7 @@ class SearchingTest {
         searching.search(" Amélie & co ", connection)
         assertEquals(Search("Amélie & co", LibrarySearch.Looking), searching.search.value)
 
-        assertEquals(Search("Amélie & co", LibrarySearch.Found(listOf(FoundItem(JellyfinItemId("f1"), "Amélie", "Movie · 2001")))), searching.done())
+        assertEquals(Search("Amélie & co", LibrarySearch.Found(listOf(FoundItem(MediaItemId("f1"), "Amélie", "Movie · 2001")))), searching.done())
         val asked = jellyfin.requests.single()
         assertEquals(true, "userId=u1&searchTerm=Am%C3%A9lie+%26+co&" in asked)
     }
@@ -67,7 +68,7 @@ class SearchingTest {
         val slow = CountDownLatch(1)
         val searching = Searching(this, warnings::add, find = { _, term ->
             if (term == "first") slow.await()
-            listOf(FoundItem(JellyfinItemId(term), term, "Movie"))
+            listOf(FoundItem(MediaItemId(term), term, "Movie"))
         })
         searching.search("first", connection)
         yield()
@@ -77,6 +78,6 @@ class SearchingTest {
         repeat(100) { yield() }
 
         assertEquals("second", searching.search.value.term)
-        assertEquals(LibrarySearch.Found(listOf(FoundItem(JellyfinItemId("second"), "second", "Movie"))), searching.search.value.library)
+        assertEquals(LibrarySearch.Found(listOf(FoundItem(MediaItemId("second"), "second", "Movie"))), searching.search.value.library)
     }
 }

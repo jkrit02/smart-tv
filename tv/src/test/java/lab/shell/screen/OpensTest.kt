@@ -4,7 +4,7 @@ import lab.shell.document.ContinueWatchingItem
 import lab.shell.document.Destination
 import lab.shell.document.HomeContent
 import lab.shell.document.HomeDocument
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.LaunchTile
 import lab.shell.document.PackageName
 import lab.shell.document.TvInputId
@@ -17,7 +17,7 @@ class OpensTest {
 
     private val playStation = LaunchTile("PlayStation", Destination.Input(TvInputId("com.mediatek.tvinput/.hdmi.HDMIInputService/HW4")))
     private val jellyfinApp = LaunchTile("Jellyfin", Destination.App(PackageName("org.jellyfin.androidtv")))
-    private val severance = ContinueWatchingItem(JellyfinItemId("a1"), "Severance", "S2 · E5 — 18 min left", 0.6f)
+    private val severance = ContinueWatchingItem(MediaItemId("a1"), "Severance", "S2 · E5 — 18 min left", 0.6f)
 
     private val shown = HomeState(
         HomeDocument(
@@ -32,7 +32,7 @@ class OpensTest {
     fun `on Home, a Continue Watching item opens in Jellyfin, and Apps and Inputs open full-screen`() {
         assertEquals(
             listOf(
-                Opening.InJellyfin(JellyfinItemId("a1")),
+                Opening.InMediaApp(MediaItemId("a1")),
                 Opening.FullScreen(playStation.destination),
                 Opening.FullScreen(jellyfinApp.destination),
             ),

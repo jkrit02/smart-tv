@@ -9,12 +9,12 @@ A home screen for Android TV that replaces the vendor's. It puts what you're wat
 ## What it does
 
 - **Home**: the first few Continue Watching items, and tiles that open an app or a TV input.
-- **Watch**: something new from your Jellyfin: the latest movies and shows, and movies you haven't seen.
+- **Watch**: something new from your Jellyfin or Plex: the latest movies and shows, and movies you haven't seen.
 - **Apps**: every app on the TV. Hide the ones you don't use, or [turn off](docs/tv.md#turning-apps-off) the ones that came with the TV and you don't want.
-- **Search**: finds a movie or show in your Jellyfin, or an app on the TV, by name.
+- **Search**: finds a movie or show in your Jellyfin or Plex, or an app on the TV, by name.
 - **Settings**: name the TV, choose a theme and a 12 or 24-hour clock, and more; or update the app with **Update now**. See [Settings](docs/tv.md#settings).
 
-It needs nothing but the TV. If you have a [Jellyfin](https://jellyfin.org) server, connect it in Settings to get Continue Watching and to search your movies and shows.
+It needs nothing but the TV. If you have a [Jellyfin](https://jellyfin.org) or [Plex](https://www.plex.tv) server, connect it in Settings to get Continue Watching and to search your movies and shows.
 
 ## Get started
 
@@ -44,7 +44,7 @@ If the switch goes back off by itself, your TV wants a computer to allow it: see
 
 **3. Make it yours**
 
-In **Settings**, choose the apps and inputs on Home, a theme, and your Jellyfin if you have one.
+In **Settings**, choose the apps and inputs on Home, a theme, and your Jellyfin or Plex if you have one.
 
 ### Is it safe for my TV?
 
@@ -61,7 +61,7 @@ Yes. It's an ordinary app: it doesn't change the TV's software, and your TV's ow
 | `tv/` | The **Shell**, the Android TV app (Android 8 or later). |
 | `document/` | What the home screen is made of, such as Continue Watching, themes and artwork, apart from Android so that it's tested on a computer. |
 
-Everything runs and is kept on the TV: there's no server to run and no account. The Shell talks only to your Jellyfin, if you connect one, and to GitHub, to look for updates.
+Everything runs and is kept on the TV: there's no server to run and no account to make. The Shell talks only to your Jellyfin or Plex server, if you connect one, to plex.tv while you sign in to Plex, and to GitHub, to look for updates.
 
 ## Development
 

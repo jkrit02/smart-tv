@@ -6,7 +6,7 @@ import lab.shell.document.ContinueWatchingItem
 import lab.shell.document.Destination
 import lab.shell.document.FoundItem
 import lab.shell.document.HomeDocument
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.LaunchTile
 import lab.shell.document.LibraryRowKind
 import lab.shell.document.PackageName
@@ -14,6 +14,7 @@ import lab.shell.document.Poster
 import lab.shell.document.ShellRelease
 import lab.shell.document.ThemeEntry
 import lab.shell.document.ThemeName
+import lab.shell.home.PlexServer
 import lab.shell.home.TvInput
 
 /** What the Shell knows of what to show: its [document], or null until the first one is made, moments after it starts. */
@@ -96,18 +97,18 @@ sealed interface Tile {
         override val detail: String get() = launchTile.destination.kindName
     }
 
-    /** A Jellyfin item to carry on with, partly watched or a next episode; choosing it opens its page in the Jellyfin App. */
+    /** An item on the Media Server to carry on with, partly watched or a next episode; choosing it opens its page in the Media Server's App. */
     data class ContinueWatching(val item: ContinueWatchingItem) : Tile {
-        override val key: String get() = WATCH_KEY + item.jellyfinItemId.value
+        override val key: String get() = WATCH_KEY + item.mediaItemId.value
         override val artwork: Artwork? get() = item.artwork
         override val detail: String get() = item.detail
         /** How much of it has been watched, from 0 to 1. */
         val progress: Float get() = item.progress.coerceIn(0f, 1f)
     }
 
-    /** A movie or series in one of Watch's Library Rows; choosing it opens its page in the Jellyfin App. */
+    /** A movie or series in one of Watch's Library Rows; choosing it opens its page in the Media Server's App. */
     data class InLibrary(val poster: Poster) : Tile {
-        override val key: String get() = "library:" + poster.jellyfinItemId.value
+        override val key: String get() = "library:" + poster.mediaItemId.value
         override val artwork: Artwork? get() = poster.artwork
         override val detail: String get() = poster.detail
     }
@@ -172,9 +173,9 @@ sealed interface Tile {
         override val artwork: Artwork? get() = null
     }
 
-    /** A movie or show that Search found; choosing it opens its page in the Jellyfin App. */
+    /** A movie or show that Search found; choosing it opens its page in the Media Server's App. */
     data class Found(val item: FoundItem) : Tile {
-        override val key: String get() = "found:${item.jellyfinItemId.value}"
+        override val key: String get() = "found:${item.mediaItemId.value}"
         override val artwork: Artwork? get() = null
         override val detail: String get() = item.detail
     }
@@ -243,8 +244,11 @@ sealed interface Opening {
     /** An App or an Input, full-screen. */
     data class FullScreen(val destination: Destination) : Opening
 
-    /** The page of a Continue Watching item, or of a Poster's or a found movie or series, in the Jellyfin App. */
-    data class InJellyfin(val item: JellyfinItemId) : Opening
+    /**
+     * The page of a Continue Watching item, or of a Poster's or a found movie or series, in the Media Server's App. [show] is
+     * the series it is or is an episode of, if any.
+     */
+    data class InMediaApp(val item: MediaItemId, val show: MediaItemId? = null) : Opening
 
     /**
      * Opens nothing, but makes [theme] the Theme the TV keeps (ADR-0005), so the Shell is redrawn in it.
@@ -263,6 +267,12 @@ sealed interface Opening {
     /** Opens nothing, but starts signing in to the Jellyfin at [address], as found on the network or typed. */
     data class ConnectJellyfin(val address: String) : Opening
 
+    /** Opens nothing, but starts signing in to Plex. */
+    data object SignInToPlex : Opening
+
+    /** Opens nothing, but connects to [server], one of those the viewer may use. */
+    data class ConnectPlexServer(val server: PlexServer) : Opening
+
     /** Asks the viewer to type something, with the TV's keyboard. */
     sealed interface Ask : Opening
 
@@ -272,11 +282,11 @@ sealed interface Opening {
     /** Asks what to search for. */
     data object TypeSearch : Ask
 
-    /** Opens nothing, but gives up signing in, to choose a Jellyfin again. */
+    /** Opens nothing, but gives up signing in, to choose a Media Server again. */
     data object CancelSignIn : Opening
 
-    /** Opens nothing, but disconnects the Jellyfin. */
-    data object DisconnectJellyfin : Opening
+    /** Opens nothing, but disconnects the Media Server. */
+    data object DisconnectMediaServer : Opening
 
     /** Opens nothing, but makes [settings] what the TV keeps (ADR-0008). */
     data class ChangeSettings(val settings: ShellSettings) : Opening
@@ -307,13 +317,13 @@ sealed interface Opening {
 val Tile.opens: Opening?
     get() = when (this) {
         is Tile.Launch -> Opening.FullScreen(launchTile.destination)
-        is Tile.ContinueWatching -> Opening.InJellyfin(item.jellyfinItemId)
-        is Tile.InLibrary -> Opening.InJellyfin(poster.jellyfinItemId)
+        is Tile.ContinueWatching -> Opening.InMediaApp(item.mediaItemId, item.show)
+        is Tile.InLibrary -> Opening.InMediaApp(poster.mediaItemId, poster.show)
         is Tile.Theme -> Opening.ChooseTheme(entry.name)
         is Tile.Update -> update.release?.takeIf { update.isWaiting && update.status !is UpdateStatus.Downloading }?.let(Opening::UpdateShell)
         is Tile.Setting -> change
         is Tile.SearchBox -> Opening.TypeSearch
-        is Tile.Found -> Opening.InJellyfin(item.jellyfinItemId)
+        is Tile.Found -> Opening.InMediaApp(item.mediaItemId, item.show)
         is Tile.AppChoice -> Opening.ChangeSettings(settings)
         is Tile.TurnOffChoice -> Opening.AppDetails(choice.app.packageName)
         is Tile.Placeholder -> null
@@ -423,7 +433,7 @@ data class ViewerState(
 
 private fun placeholderMessage(section: Section) = when (section) {
     Section.Home -> "No Launch Tiles are set up yet"
-    Section.Watch -> "New movies and shows on your Jellyfin will show here"
+    Section.Watch -> "New movies and shows will show here"
     Section.Apps -> "No Apps found on the TV"
     // Never drawn: there's always the box to type in, and there are always settings.
     Section.Search -> "Nothing to search"
@@ -438,7 +448,7 @@ fun screenState(
     installedShell: InstalledShell? = null,
     updateStatus: UpdateStatus = UpdateStatus.Idle,
     settings: ShellSettings = ShellSettings(),
-    /** What Home and Jellyfin are set to, for Settings' pages for them. */
+    /** What Home and the Media Server are set to, for Settings' pages for them. */
     homeSettings: HomeSettings = HomeSettings(),
     search: Search = Search(),
     sleepTimer: SleepTimer = SleepTimer(),
@@ -460,7 +470,7 @@ fun screenState(
             SettingsPage.TurnOffApps -> turnOffChoices(homeSettings.appsToTurnOff)
             else -> appChoices(installedApps, settings)
         }
-        Section.Search -> searchTiles(search, installedApps, jellyfinConnected = homeSettings.jellyfin != null)
+        Section.Search -> searchTiles(search, installedApps, mediaServerConnected = homeSettings.mediaServer != null)
         Section.Settings -> {
             val themes = document?.themes.orEmpty().map { Tile.Theme(it, current = it.name == document?.theme) }
             val own = homeSettings.settingTiles(settings, themes.firstOrNull { it.current }, sleepTimer)
@@ -526,7 +536,7 @@ private fun focusOn(wanted: Focus, sections: List<Section>, chosen: Section, til
     }
     return when {
         stillShown -> wanted
-        // A page's tiles come and go by themselves, as while signing in to Jellyfin: the viewer stays in it.
+        // A page's tiles come and go by themselves, as while signing in to a Media Server: the viewer stays in it.
         inPage && wanted is Focus.OnTile -> Focus.OnTile(chosen, tiles.landing.key)
         else -> Focus.OnSidebar(chosen)
     }

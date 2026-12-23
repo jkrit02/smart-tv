@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import lab.shell.document.MediaServerKind
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -67,20 +68,6 @@ internal fun jellyfinAddresses(typed: String): List<String> {
     }
 }
 
-/** How signing in to a Jellyfin is going. */
-sealed interface SignIn {
-    /** Reaching the server. */
-    data object Reaching : SignIn
-
-    /** The viewer is to enter [code] under Quick Connect in Jellyfin, signed in to [server] on another device. */
-    data class Approve(val server: String, val code: String) : SignIn
-
-    data class Connected(val connection: JellyfinConnection) : SignIn
-
-    /** [reason] is a few words for the viewer. */
-    data class Failed(val reason: String) : SignIn
-}
-
 /**
  * Signs in to Jellyfin with its Quick Connect, so nobody types a password with a remote: the Shell shows a code, which
  * the viewer approves in Jellyfin on a device they're signed in on. [device] names this TV in Jellyfin's Dashboard, and
@@ -118,7 +105,7 @@ class JellyfinSignIn(
                 if (!state.authenticated) continue
                 val secret = JsonObject(mapOf("Secret" to JsonPrimitive(started.secret))).toString()
                 val signedIn = ask<SignedIn>("$url/Users/AuthenticateWithQuickConnect", body = secret)
-                return@flow emit(SignIn.Connected(JellyfinConnection(url, server.name, signedIn.user.id, signedIn.user.name, signedIn.accessToken)))
+                return@flow emit(SignIn.Connected(MediaServerConnection(MediaServerKind.Jellyfin, url, server.name, signedIn.user.id, signedIn.user.name, signedIn.accessToken)))
             }
         } catch (e: HttpStatusException) {
             emit(SignIn.Failed(if (e.status == 401) "Quick Connect is off: turn it on in Jellyfin's Dashboard" else "Jellyfin answered with an error (${e.status})"))
@@ -150,9 +137,9 @@ class JellyfinSignIn(
     private inline fun <reified T> ask(url: String, body: String? = null): T =
         SignInJson.decodeFromString(httpRequest(url, timeout, listOf("Authorization" to authorization), body).decodeToString())
 
-    /** Who's asking, as Jellyfin wants it said before there's a token. Quotes and all but ASCII can't be in a header. */
+    /** Who's asking, as Jellyfin wants it said before there's a token. */
     private val authorization = listOf("Client" to "Shell for TV", "Device" to device, "DeviceId" to deviceId, "Version" to version)
-        .joinToString(", ", prefix = "MediaBrowser ") { (name, value) -> "$name=\"${value.filter { it in ' '..'~' && it != '"' }}\"" }
+        .joinToString(", ", prefix = "MediaBrowser ") { (name, value) -> "$name=\"${value.forHeader()}\"" }
 }
 
 private val SignInJson = Json { ignoreUnknownKeys = true }

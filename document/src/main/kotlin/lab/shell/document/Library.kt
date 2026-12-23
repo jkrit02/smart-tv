@@ -13,14 +13,14 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
 /**
- * The Library Rows: what [settings]' Jellyfin user could start watching. Like [ContinueWatching], it's polled from Jellyfin
- * and held, only while it's asked for, but no more often than every [interval], as a library changes slowly. A row Jellyfin
+ * The Library Rows: what [settings]' user could start watching. Like [ContinueWatching], it's polled from their Media Server
+ * and held, only while it's asked for, but no more often than every [interval], as a library changes slowly. A row the server
  * can't give stays as it last was; the others are still brought up to date.
  *
  * The other parameters are as [ContinueWatching] has them. [today] is the day it is for the viewer.
  */
 class Library<A : Any>(
-    private val settings: JellyfinSettings,
+    private val settings: MediaServerSettings,
     http: HttpGet,
     decodeArt: (ByteArray) -> A?,
     private val warn: (String) -> Unit,
@@ -28,17 +28,16 @@ class Library<A : Any>(
     private val interval: Duration = 1.minutes,
     private val today: () -> LocalDate = LocalDate::now,
 ) {
-    private val userId = settings.userId
-    private val jellyfin = Jellyfin(settings, http)
+    private val server = mediaServer(settings, http, warn)
 
     @Volatile private var latest: Map<LibraryRowKind, List<FoundPoster<A>>> = emptyMap()
 
-    /** When [rows] were last asked for, so that Jellyfin is polled only while they're in use. */
+    /** When [rows] were last asked for, so that the server is polled only while they're in use. */
     @Volatile private var asked = TimeSource.Monotonic.markNow()
 
     // Touched only by [poll].
-    private val sourceArt = SourceArt(jellyfin, SOURCE_WIDTH, decodeArt, warn)
-    private val found = EnumMap<LibraryRowKind, List<JellyfinItem>>(LibraryRowKind::class.java)
+    private val sourceArt = SourceArt(server, SOURCE_WIDTH, decodeArt, warn)
+    private val found = EnumMap<LibraryRowKind, List<MediaItem>>(LibraryRowKind::class.java)
     private var pickedOn: LocalDate? = null
 
     /**
@@ -47,16 +46,16 @@ class Library<A : Any>(
      */
     fun rows(watching: List<WatchedItem<A>>): List<FoundRow<A>> {
         asked = TimeSource.Monotonic.markNow()
-        val shown = watching.flatMapTo(HashSet()) { listOfNotNull(it.item.jellyfinItemId, it.seriesId) }
+        val shown = watching.flatMapTo(HashSet()) { listOfNotNull(it.item.mediaItemId, it.item.show) }
         val rows = latest
         return LibraryRowKind.entries.mapNotNull { kind ->
-            val posters = rows[kind].orEmpty().filter { it.poster.jellyfinItemId !in shown }.take(ROW_LENGTH)
-            shown += posters.map { it.poster.jellyfinItemId }
+            val posters = rows[kind].orEmpty().filter { it.poster.mediaItemId !in shown }.take(ROW_LENGTH)
+            shown += posters.map { it.poster.mediaItemId }
             if (posters.isEmpty()) null else FoundRow(kind, posters)
         }
     }
 
-    /** Polls Jellyfin in [scope] until it's cancelled. */
+    /** Polls the server in [scope] until it's cancelled. */
     fun start(scope: CoroutineScope) = scope.launch(Dispatchers.IO) {
         var polled: TimeSource.Monotonic.ValueTimeMark? = null
         while (isActive) {
@@ -71,19 +70,19 @@ class Library<A : Any>(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                warn("Couldn't read the library from Jellyfin, so the last good result stays: $e")
+                warn("Couldn't read the library from ${settings.kind.title}, so the last good result stays: $e")
             }
             delay(settings.pollInterval)
         }
     }
 
-    /** Whether Jellyfin gave every row. */
+    /** Whether the server gave every row. */
     private fun poll(): Boolean {
         var complete = true
         for (kind in LibraryRowKind.entries) {
             runCatching { ask(kind) }.onSuccess { found[kind] = it }.onFailure {
                 complete = false
-                warn("Couldn't read $kind from Jellyfin, so the last ones stay: $it")
+                warn("Couldn't read $kind from ${settings.kind.title}, so the last ones stay: $it")
             }
         }
         val rows = found.mapValues { (_, items) -> items.map(::poster) }
@@ -94,37 +93,37 @@ class Library<A : Any>(
         return complete
     }
 
-    private fun ask(kind: LibraryRowKind): List<JellyfinItem> = when (kind) {
-        LibraryRowKind.NewFilms -> jellyfin.newFilms(userId, ASKED)
+    private fun ask(kind: LibraryRowKind): List<MediaItem> = when (kind) {
+        LibraryRowKind.NewFilms -> server.newFilms(ASKED)
         // A series has no filter of its own for this, so those watched to the end are left out here.
-        LibraryRowKind.NewShows -> jellyfin.latestSeries(userId, SERIES_ASKED).filter { (it.userData?.unplayedItemCount ?: 0) > 0 }.take(ASKED)
+        LibraryRowKind.NewShows -> server.latestSeries(SERIES_ASKED).filter { (it.unwatchedEpisodes ?: 0) > 0 }.take(ASKED)
         LibraryRowKind.UnseenFilms -> unseenFilms()
     }
 
     /** The day's picks, picked once a day so they don't change under the viewer, but for those watched since. */
-    private fun unseenFilms(): List<JellyfinItem> {
+    private fun unseenFilms(): List<MediaItem> {
         val day = today()
         val picks = found[LibraryRowKind.UnseenFilms]
-        if (day != pickedOn || picks.isNullOrEmpty()) return jellyfin.someFilms(userId, ASKED).also { pickedOn = day }
-        val still = jellyfin.stillUnwatched(userId, picks.map { it.id }).associateBy { it.id }
+        if (day != pickedOn || picks.isNullOrEmpty()) return server.someFilms(ASKED).also { pickedOn = day }
+        val still = server.stillUnwatched(picks.map { it.id }).associateBy { it.id }
         return picks.mapNotNull { still[it.id] }
     }
 
-    private fun poster(item: JellyfinItem): FoundPoster<A> {
+    private fun poster(item: MediaItem): FoundPoster<A> {
         val cover = item.cover?.let(sourceArt::of)
         return FoundPoster(
-            Poster(JellyfinItemId(item.id), item.name, item.detail, hasCover = cover != null),
+            Poster(MediaItemId(item.id), item.name, item.detail, hasCover = cover != null, show = item.show),
             ArtworkSource(item.name, cover),
         )
     }
 
     /** E.g. "2014 · 2 h 49 min" for a movie, "2022 · 3 episodes to watch" for a series. */
-    private val JellyfinItem.detail: String
+    private val MediaItem.detail: String
         get() {
-            val toWatch = userData?.unplayedItemCount
+            val toWatch = unwatchedEpisodes
             val size = when {
-                type == JellyfinItemType.Series -> toWatch?.let { if (it == 1) "1 episode to watch" else "$it episodes to watch" }
-                else -> runTimeTicks?.takeIf { it > 0 }?.let(::length)
+                type == MediaItemType.Series -> toWatch?.let { if (it == 1) "1 episode to watch" else "$it episodes to watch" }
+                else -> length?.inWords()
             }
             return listOfNotNull(year?.toString(), size).joinToString(" · ")
         }

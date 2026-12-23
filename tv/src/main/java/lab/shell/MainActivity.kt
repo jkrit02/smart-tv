@@ -39,10 +39,11 @@ import lab.shell.screen.tvNameFrom
 import androidx.compose.ui.graphics.ImageBitmap
 import lab.shell.document.ShellRelease
 import lab.shell.document.ThemeName
-import lab.shell.home.JellyfinConnection
-import lab.shell.home.JellyfinSetup
+import lab.shell.home.MediaServerConnection
+import lab.shell.home.MediaServerSetup
 import lab.shell.home.JellyfinSignIn
 import lab.shell.home.OnTheTv
+import lab.shell.home.PlexSignIn
 import lab.shell.home.Searching
 import lab.shell.home.TvHome
 import lab.shell.home.tvInputs
@@ -63,7 +64,7 @@ import lab.shell.tv.appsToTurnOff
 import lab.shell.tv.openAppDetails
 import lab.shell.tv.screensaverWait
 import lab.shell.tv.open
-import lab.shell.tv.openInJellyfin
+import lab.shell.tv.openInMediaApp
 import lab.shell.tv.openTvHomeDetails
 import lab.shell.tv.openTvSettings
 import lab.shell.ui.AppIconSize
@@ -114,12 +115,16 @@ class MainActivity : ComponentActivity() {
         refreshes.refreshNow()
     }
 
-    /** Connecting a Jellyfin in Settings. */
-    private val jellyfinSetup by lazy {
-        JellyfinSetup(
+    /** Tells this TV from others where it signs in. */
+    private val deviceId by lazy { Secure.getString(contentResolver, Secure.ANDROID_ID).orEmpty().ifEmpty { Build.MODEL } }
+
+    /** Connecting a Media Server in Settings. */
+    private val mediaServerSetup by lazy {
+        MediaServerSetup(
             lifecycleScope,
-            JellyfinSignIn(Build.MODEL, Secure.getString(contentResolver, Secure.ANDROID_ID).orEmpty().ifEmpty { Build.MODEL }, installedShell.version),
-            onConnected = ::connectJellyfin,
+            JellyfinSignIn(Build.MODEL, deviceId, installedShell.version),
+            PlexSignIn(Build.MODEL, deviceId, installedShell.version),
+            onConnected = ::connectMediaServer,
         )
     }
 
@@ -128,26 +133,26 @@ class MainActivity : ComponentActivity() {
     /** What's on the TV, its Inputs by the names the viewer gave them. */
     private fun named() = onTheTv.value.named(settings.value.inputNames)
 
-    /** What Home and Jellyfin are set to. Read as Compose state. */
+    /** What Home and the Media Server are set to. Read as Compose state. */
     private fun homeSettings() = HomeSettings(
-        named().tiles, onTheTv.value.launchTiles(tvHome.chosenTiles).map { it.key }, onTheTv.value.inputs, tvHome.jellyfin,
-        jellyfinSetup.servers.value, jellyfinSetup.state.value, homeButton.value, toTurnOff.value,
+        named().tiles, onTheTv.value.launchTiles(tvHome.chosenTiles).map { it.key }, onTheTv.value.inputs, tvHome.mediaServer,
+        mediaServerSetup.servers.value, mediaServerSetup.state.value, homeButton.value, toTurnOff.value,
     )
 
-    private fun connectJellyfin(connection: JellyfinConnection?) {
+    private fun connectMediaServer(connection: MediaServerConnection?) {
         tvHome.connect(connection)
-        // What was found may be from another Jellyfin.
+        // What was found may be from another server.
         searching.search("", connection)
-        jellyfinSetup.look()
+        mediaServerSetup.look()
     }
 
-    /** The viewer does [action]. Jellyfin is looked for, and signed in to, only while its page is open. */
+    /** The viewer does [action]. A Media Server is looked for, and signed in to, only while its page is open. */
     private fun act(action: ViewerAction) {
         val before = viewer.value.page
         viewer.value = viewer.value.after(action, homeKeeper.home.value)
         val page = viewer.value.page
         if (page == before) return
-        if (page == SettingsPage.Jellyfin) jellyfinSetup.look() else if (before == SettingsPage.Jellyfin) jellyfinSetup.close()
+        if (page == SettingsPage.MediaServer) mediaServerSetup.look() else if (before == SettingsPage.MediaServer) mediaServerSetup.close()
     }
 
     private fun change(next: ShellSettings) {
@@ -163,10 +168,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * How long until the Screensaver, in ms, or null for never: also while the viewer types or reads something in a window of
-     * its own, whose keys aren't seen here, or is off entering a Jellyfin code.
+     * its own, whose keys aren't seen here, or is off entering a code to sign in.
      */
     private fun screensaverWaitMs(): Long? {
-        if (asking.value != null || showsReleaseNotes.value || viewer.value.page == SettingsPage.Jellyfin) return null
+        if (asking.value != null || showsReleaseNotes.value || viewer.value.page == SettingsPage.MediaServer) return null
         val chosen = settings.value.screensaver.minutes ?: return null
         val tvs = System.getInt(contentResolver, System.SCREEN_OFF_TIMEOUT, 0).toLong().takeIf { it > 0 }
         return screensaverWait(chosen * 60_000L, tvs)
@@ -219,14 +224,16 @@ class MainActivity : ComponentActivity() {
                 onChoose = { tile ->
                     when (val opening = tile.opens) {
                         is Opening.FullScreen -> open(this, opening.destination)
-                        is Opening.InJellyfin -> openInJellyfin(this, opening.item)
+                        is Opening.InMediaApp -> tvHome.mediaServer?.let { openInMediaApp(this, it, opening.item, opening.show) }
                         is Opening.ChooseTheme -> chooseTheme(opening.theme)
                         is Opening.UpdateShell -> updateShell(opening.release)
                         is Opening.Page -> act(ViewerAction.OpenPage(opening.page))
                         is Opening.ToggleTile -> tvHome.toggleTile(opening.key, onTheTv.value)
-                        is Opening.ConnectJellyfin -> jellyfinSetup.connect(opening.address)
-                        Opening.CancelSignIn -> jellyfinSetup.look()
-                        Opening.DisconnectJellyfin -> connectJellyfin(null)
+                        is Opening.ConnectJellyfin -> mediaServerSetup.connect(opening.address)
+                        Opening.SignInToPlex -> mediaServerSetup.signInToPlex()
+                        is Opening.ConnectPlexServer -> mediaServerSetup.connect(opening.server)
+                        Opening.CancelSignIn -> mediaServerSetup.look()
+                        Opening.DisconnectMediaServer -> connectMediaServer(null)
                         is Opening.ChangeSettings -> change(opening.settings)
                         is Opening.HomeButton -> act(opening.action)
                         is Opening.AppDetails -> openAppDetails(this, opening.app)
@@ -247,8 +254,8 @@ class MainActivity : ComponentActivity() {
                             // Its tile on Home has the name too.
                             refreshes.refreshNow()
                         }
-                        Opening.TypeJellyfinAddress -> jellyfinSetup.connect(typed)
-                        Opening.TypeSearch -> searching.search(typed, tvHome.jellyfin)
+                        Opening.TypeJellyfinAddress -> mediaServerSetup.connect(typed)
+                        Opening.TypeSearch -> searching.search(typed, tvHome.mediaServer)
                         null -> Unit
                     }
                 },
@@ -265,7 +272,7 @@ class MainActivity : ComponentActivity() {
             startGuard.settled()
         }
         // Make the home document while the Shell is in the foreground: at once on returning to it, again soon after (by
-        // when Jellyfin has been asked where playback stopped), then every 15 s; and at once when something in it changes.
+        // when the Media Server has been asked where playback stopped), then every 15 s; and at once when something in it changes.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 homeKeeper.run()
@@ -351,7 +358,7 @@ class MainActivity : ComponentActivity() {
         /** How often to see whether it's time to ask GitHub, which is far less often. */
         const val RELEASES_CHECK_MS = 10 * 60_000L
 
-        /** A little longer than the wait between asking Jellyfin twice (5 s), so this document has the new position. */
+        /** A little longer than the wait between asking the Media Server twice (5 s), so this document has the new position. */
         const val AFTER_RETURN_MS = 6_000L
     }
 }

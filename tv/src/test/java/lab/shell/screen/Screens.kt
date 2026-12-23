@@ -22,4 +22,4 @@ val Screen.launchTiles: List<LaunchTile>
     get() = contentPane.filterIsInstance<Tile.Launch>().map { it.launchTile }
 
 /** The titles of the plain settings in Settings, which are always there. */
-val settingTitles = listOf("Themes", "Clock", "Date", "Screensaver", "Home button", "Home tiles", "HDMI names", "Continue Watching", "Jellyfin", "Sleep timer", "TV name", "What's new")
+val settingTitles = listOf("Themes", "Clock", "Date", "Screensaver", "Home button", "Home tiles", "HDMI names", "Continue Watching", "Jellyfin or Plex", "Sleep timer", "TV name", "What's new")

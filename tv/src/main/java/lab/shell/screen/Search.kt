@@ -5,12 +5,12 @@ import lab.shell.document.FoundItem
 import lab.shell.document.LaunchTile
 import java.text.Normalizer
 
-/** What the viewer last searched for, or blank for nothing yet, and what their Jellyfin has of it. */
+/** What the viewer last searched for, or blank for nothing yet, and what their Media Server has of it. */
 data class Search(val term: String = "", val library: LibrarySearch = LibrarySearch.NotConnected)
 
-/** What searching Jellyfin has come to. The TV's own Apps are searched as the screen is made, so they never wait for it. */
+/** What searching the Media Server has come to. The TV's own Apps are searched as the screen is made, so they never wait for it. */
 sealed interface LibrarySearch {
-    /** There's no Jellyfin to search. */
+    /** There's no Media Server to search. */
     data object NotConnected : LibrarySearch
 
     data object Looking : LibrarySearch
@@ -25,11 +25,11 @@ const val MAX_SEARCH_TERM = 60
 
 /**
  * What the Search Section shows: the box to type in, then what was found: Apps first, as they're there at once and so
- * nothing moves when Jellyfin answers.
+ * nothing moves when the Media Server answers.
  */
-internal fun searchTiles(search: Search, apps: List<InstalledApp>, jellyfinConnected: Boolean): List<Tile> {
+internal fun searchTiles(search: Search, apps: List<InstalledApp>, mediaServerConnected: Boolean): List<Tile> {
     if (search.term.isBlank()) {
-        val detail = if (jellyfinConnected) "OK to type the name of a movie, show or app" else "OK to type the name of an app. Connect Jellyfin in Settings to find movies and shows too"
+        val detail = if (mediaServerConnected) "OK to type the name of a movie, show or app" else "OK to type the name of an app. Connect Jellyfin or Plex in Settings to find movies and shows too"
         return listOf(Tile.SearchBox("", detail))
     }
     val found = appsNamed(search.term, apps).map { Tile.Launch(LaunchTile(it.label, Destination.App(it.packageName))) } +
@@ -40,9 +40,9 @@ internal fun searchTiles(search: Search, apps: List<InstalledApp>, jellyfinConne
         else -> "${found.size} results"
     }
     val detail = when (search.library) {
-        LibrarySearch.Looking -> "Searching Jellyfin"
-        LibrarySearch.Failed -> "$count. Jellyfin didn't answer, so only apps were searched"
-        LibrarySearch.NotConnected -> "$count. Connect Jellyfin in Settings to find movies and shows too"
+        LibrarySearch.Looking -> "Searching for movies and shows"
+        LibrarySearch.Failed -> "$count. Your server didn't answer, so only apps were searched"
+        LibrarySearch.NotConnected -> "$count. Connect Jellyfin or Plex in Settings to find movies and shows too"
         is LibrarySearch.Found -> "$count. OK to search for something else"
     }
     return listOf(Tile.SearchBox(search.term, detail)) + found

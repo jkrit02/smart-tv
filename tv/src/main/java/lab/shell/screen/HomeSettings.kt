@@ -1,7 +1,7 @@
 package lab.shell.screen
 
 import lab.shell.document.LaunchTile
-import lab.shell.home.JellyfinConnection
+import lab.shell.home.MediaServerConnection
 import lab.shell.home.JellyfinServer
 import lab.shell.home.SignIn
 import lab.shell.home.TvInput
@@ -12,7 +12,7 @@ enum class SettingsPage(val title: String, val hint: String, val section: Sectio
     HomeButton("Home button", "What the remote's Home button opens"),
     LaunchTiles("Home tiles", "OK adds or removes a tile"),
     Inputs("HDMI names", "OK renames an input"),
-    Jellyfin("Jellyfin", "Shows what you're watching on this TV"),
+    MediaServer("Jellyfin or Plex", "Shows what you're watching on this TV"),
     SleepTimer("Sleep timer", "Turns the TV off, whatever is on"),
 
     /** Which Apps the Apps Section shows, opened from there. */
@@ -22,7 +22,7 @@ enum class SettingsPage(val title: String, val hint: String, val section: Sectio
     TurnOffApps("Turn off apps", "OK opens the TV's page for an app, to disable or remove it", Section.Apps),
 }
 
-/** What Home and Jellyfin are set to, and could be, for Settings' pages for them. */
+/** What Home and the Media Server are set to, and could be, for Settings' pages for them. */
 data class HomeSettings(
     /** Everything the TV can have as a Launch Tile. */
     val possibleTiles: List<LaunchTile> = emptyList(),
@@ -30,10 +30,11 @@ data class HomeSettings(
     val chosenTiles: List<String> = emptyList(),
     /** The TV's Inputs, by the TV's own names for them. */
     val inputs: List<TvInput> = emptyList(),
-    val jellyfin: JellyfinConnection? = null,
+    /** The Media Server the TV is connected to, or null for none. */
+    val mediaServer: MediaServerConnection? = null,
     /** The Jellyfin servers found on the network, or null while they're being looked for. */
     val servers: List<JellyfinServer>? = null,
-    /** How signing in to a Jellyfin is going, or null while none has been chosen. */
+    /** How connecting to one is going, or null while none has been chosen. */
     val signIn: SignIn? = null,
     /** What the remote's Home button opens. */
     val homeButton: HomeButton = HomeButton(),
@@ -76,7 +77,7 @@ internal fun HomeSettings.settingTiles(settings: ShellSettings, theme: Tile.Them
         "Continue Watching", if (settings.continueWatchingOnHome) "On Home" else "In Watch", "Where to show it",
         Opening.ChangeSettings(settings.copy(continueWatchingOnHome = !settings.continueWatchingOnHome)), group = SettingsGroup.Home,
     ),
-    link(SettingsPage.Jellyfin, jellyfin?.serverName ?: "Not connected", "Your movies and shows", SettingsGroup.Home),
+    link(SettingsPage.MediaServer, mediaServer?.serverName ?: "Not connected", "Your movies and shows", SettingsGroup.Home),
     link(SettingsPage.SleepTimer, sleepTimer.minutesLeft?.let { "$it min left" } ?: "Off", "Turns the TV off after a while", SettingsGroup.App)
         .takeIf { sleepTimer.isPossible },
     Tile.Setting("TV name", settings.tvName ?: UNNAMED_TV, "Shown under the clock", Opening.NameTv(settings.tvName ?: UNNAMED_TV), group = SettingsGroup.App),
@@ -97,25 +98,25 @@ internal fun HomeSettings.tiles(page: SettingsPage, themes: List<Tile.Theme>, se
         val name = settings.inputNames[input.id]
         Tile.Setting(input.label, name.orEmpty(), if (name == null) "No name yet" else "Renamed", Opening.NameInput(input, name.orEmpty()), "name:${input.id.value}")
     }.ifEmpty { listOf(Tile.Placeholder("No inputs found on the TV")) }
-    SettingsPage.Jellyfin -> jellyfinTiles()
+    SettingsPage.MediaServer -> mediaServerTiles()
     SettingsPage.HomeButton -> homeButton.tiles()
     SettingsPage.SleepTimer -> sleepTimer.tiles()
     // They're in the Apps Section, which makes their tiles: see appChoices and turnOffChoices.
     SettingsPage.Apps, SettingsPage.TurnOffApps -> emptyList()
 }
 
-private fun HomeSettings.jellyfinTiles(): List<Tile> {
-    if (jellyfin != null) {
+private fun HomeSettings.mediaServerTiles(): List<Tile> {
+    if (mediaServer != null) {
         return listOf(
             Tile.Setting(
-                jellyfin.serverName, "Disconnect", "Connected as ${jellyfin.userName}",
-                Opening.DisconnectJellyfin, "jellyfin:disconnect",
+                mediaServer.serverName, "Disconnect", "Connected to ${mediaServer.kind.title} as ${mediaServer.userName}",
+                Opening.DisconnectMediaServer, "server:disconnect",
             ),
         )
     }
-    val again = Tile.Setting("Jellyfin", "Start again", "Choose another server", Opening.CancelSignIn, "jellyfin:again")
+    val again = Tile.Setting("Jellyfin or Plex", "Start again", "Choose another server", Opening.CancelSignIn, "server:again")
     return when (signIn) {
-        SignIn.Reaching -> listOf(Tile.Setting("Jellyfin", "Connecting", "Just a moment", change = null, "jellyfin:reaching"))
+        SignIn.Reaching -> listOf(Tile.Setting("Jellyfin or Plex", "Connecting", "Just a moment", change = null, "server:reaching"))
         is SignIn.Approve -> listOf(
             Tile.Setting(
                 "Code ${signIn.code}", "Waiting",
@@ -124,13 +125,24 @@ private fun HomeSettings.jellyfinTiles(): List<Tile> {
             ),
             again,
         )
+        is SignIn.ApproveAtPlex -> listOf(
+            Tile.Setting(
+                "Code ${signIn.code}", "Waiting", "On your phone or computer, go to plex.tv/link and enter this code",
+                change = null, "plex:code",
+            ),
+            again,
+        )
+        is SignIn.ChoosePlexServer -> signIn.servers.map {
+            Tile.Setting(it.name, "Connect", "One of your Plex servers", Opening.ConnectPlexServer(it), "plex:server:${it.id}")
+        } + again
         is SignIn.Failed -> listOf(again.copy(title = "Couldn't connect", value = "Try again", detail = signIn.reason))
         is SignIn.Connected, null -> {
             val found = servers.orEmpty().map {
-                Tile.Setting(it.name, "Connect", it.url.substringAfter("://"), Opening.ConnectJellyfin(it.url), "jellyfin:server:${it.url}")
+                Tile.Setting(it.name, "Connect", "Jellyfin at ${it.url.substringAfter("://")}", Opening.ConnectJellyfin(it.url), "jellyfin:server:${it.url}")
             }
+            val plex = Tile.Setting("Plex", "Sign in", "Shows a code to enter on your phone", Opening.SignInToPlex, "plex:sign-in")
             val type = Tile.Setting(
-                "Another address", "Type",
+                "Jellyfin address", "Type",
                 when {
                     servers == null -> "Looking for Jellyfin on your network"
                     found.isEmpty() -> "No Jellyfin found on your network"
@@ -138,7 +150,7 @@ private fun HomeSettings.jellyfinTiles(): List<Tile> {
                 },
                 Opening.TypeJellyfinAddress, "jellyfin:type",
             )
-            found + type
+            found + plex + type
         }
     }
 }

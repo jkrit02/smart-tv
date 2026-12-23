@@ -4,6 +4,7 @@ What each release changes for whoever watches the TV, newest first. The TV shows
 
 ## 0.11.0
 
+- Plex works as well as Jellyfin: connect either one in Settings, under Jellyfin or Plex, for Continue Watching, Watch, Search and the screensaver
 - Turn off the apps that came with the TV and you don't want: Turn off apps, at the end of Apps, opens the TV's own page for each, and shows which are off so you can bring them back
 
 ## 0.10.1

@@ -4,7 +4,7 @@ import lab.shell.document.ContinueWatchingItem
 import lab.shell.document.Destination
 import lab.shell.document.HomeContent
 import lab.shell.document.HomeDocument
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.LaunchTile
 import lab.shell.document.PackageName
 import lab.shell.document.TvInputId
@@ -21,7 +21,7 @@ class ShellSettingsTest {
     private val jellyfin = LaunchTile("Jellyfin", Destination.App(PackageName("org.jellyfin.androidtv")))
     private val document = HomeDocument(
         home = HomeContent(listOf(jellyfin), continueWatchingShown = 3),
-        watch = WatchContent(listOf(ContinueWatchingItem(JellyfinItemId("1"), "Severance", "18 min left", 0.5f))),
+        watch = WatchContent(listOf(ContinueWatchingItem(MediaItemId("1"), "Severance", "18 min left", 0.5f))),
     )
     private val home = HomeState(document)
 

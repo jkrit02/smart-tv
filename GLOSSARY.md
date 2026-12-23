@@ -30,6 +30,10 @@ _Avoid_: Channel, program
 A physical video source on the TV, such as the HDMI port the PlayStation is plugged into.
 _Avoid_: Source, port, HDMI (as a noun for the destination)
 
+**Media Server**:
+The viewer's Jellyfin or Plex, holding their movies and shows, that the TV is connected to. A TV has one at most, and shows what it has for one user.
+_Avoid_: Library (as the server), backend, provider
+
 ### On screen
 
 **Sidebar**:
@@ -41,11 +45,11 @@ One of the destinations listed in the Sidebar (Home, Watch, Apps, Search, Settin
 _Avoid_: Tab, page, category, menu item
 
 **Search**:
-The Section that finds movies and shows in the viewer's Jellyfin, and Apps on the TV, by name. Choosing a movie or show opens its page in the Jellyfin App.
+The Section that finds movies and shows on the viewer's Media Server, and Apps on the TV, by name. Choosing a movie or show opens its page in the Media Server's App.
 _Avoid_: Find, browse
 
 **Settings**:
-The last Section, where the viewer changes how the Shell itself behaves or looks and what it shows, such as choosing its Theme and Home's Launch Tiles, connecting a Jellyfin or naming the TV.
+The last Section, where the viewer changes how the Shell itself behaves or looks and what it shows, such as choosing its Theme and Home's Launch Tiles, connecting a Media Server or naming the TV.
 _Avoid_: Preferences, options, config
 
 **Sleep Timer**:
@@ -61,7 +65,7 @@ The full-screen, blurred artwork of the focused item, behind the whole Shell.
 _Avoid_: Hero, wallpaper, ambient, background
 
 **Screensaver**:
-What the Shell shows over itself once nobody has used the remote for a while: art from the viewer's Jellyfin library with the clock, or the clock alone with no Jellyfin. Any key ends it, and does nothing else.
+What the Shell shows over itself once nobody has used the remote for a while: art from the viewer's Media Server with the clock, or the clock alone with none. Any key ends it, and does nothing else.
 _Avoid_: Ambient mode, daydream, slideshow
 
 **Theme**:
@@ -109,13 +113,13 @@ A large, focusable item on the Shell that opens one destination (an App or an In
 _Avoid_: Icon, shortcut, card, button
 
 **Continue Watching**:
-The partly watched Jellyfin items and the next episode of each series being watched, most recently watched first; what has been left alone for a few weeks drops out. Choosing one opens its page in the Jellyfin App (which has its Resume button: the App can't be told to resume from outside). Home shows the first few, and the Watch Section only those Home has no room for, unless the viewer keeps it off Home in Settings: Watch then starts with all of them.
+The partly watched items on the Media Server and the next episode of each series being watched, most recently watched first; what has been left alone for a few weeks drops out. Choosing one opens its page in the Media Server's App (which has its Resume button: the App can't be told to resume from outside). Home shows the first few, and the Watch Section only those Home has no room for, unless the viewer keeps it off Home in Settings: Watch then starts with all of them.
 _Avoid_: Up next, recents
 
 **Library Row**:
-One of the Watch Section's lines of Posters, for finding something to watch in Jellyfin: the unwatched movies last added, the series with episodes to watch that last had one added, and other unwatched movies, picked anew each day. What's in Continue Watching is in none of them.
+One of the Watch Section's lines of Posters, for finding something to watch on the Media Server: the unwatched movies last added, the series with episodes to watch that last had one added, and other unwatched movies, picked anew each day. What's in Continue Watching is in none of them.
 _Avoid_: Shelf, carousel, category, recommendations
 
 **Poster**:
-A movie or series in a Library Row, drawn upright with its cover. Choosing one opens its page in the Jellyfin App.
+A movie or series in a Library Row, drawn upright with its cover. Choosing one opens its page in the Media Server's App.
 _Avoid_: Card, cover (as the item)

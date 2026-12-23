@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The Shell gets Continue Watching from Jellyfin, over plain HTTP on the home network, and its updates from GitHub. -->
+    <!-- The Shell gets Continue Watching from a Jellyfin or Plex, often over plain HTTP on the home network, and its updates from GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The Shell updates itself (ADR-0007). Android 11 asks the viewer to confirm each update; the
          second permission lets Android 12 and later take one without asking. -->
@@ -53,7 +53,7 @@
         </intent>
     </queries>
 
-    <!-- No backup, as what the Shell keeps may include a Jellyfin token (ADR-0006), which stays on the TV. -->
+    <!-- No backup, as what the Shell keeps may include a Jellyfin or Plex token (ADR-0006), which stays on the TV. -->
     <application
         android:label="Shell"
         android:allowBackup="false"
