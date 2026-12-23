@@ -186,6 +186,17 @@ sealed interface Tile {
         override val detail: String get() = if (hidden) "Hidden" else "Shown"
     }
 
+    /** One App on the page to turn Apps off: OK opens the TV's own page about it. */
+    data class TurnOffChoice(val choice: AppToTurnOff) : Tile {
+        override val key: String get() = "off:app:${choice.app.packageName.value}"
+        override val artwork: Artwork? get() = null
+        override val detail: String get() = when {
+            choice.isOff -> "Turned off"
+            choice.cameWithTv -> "Came with the TV"
+            else -> "Installed later"
+        }
+    }
+
     /** Stands in for content that isn't there, so its Section still has something to focus. It opens nothing. */
     data class Placeholder(val message: String, override val artwork: Artwork? = null) : Tile {
         override val key: String get() = "placeholder"
@@ -272,6 +283,10 @@ sealed interface Opening {
 
     /** Does [action] about what the Home button opens. */
     data class HomeButton(val action: HomeButtonAction) : Opening
+
+    /** Opens the TV's own page about [app], where the viewer turns it off, or on again, or removes it. */
+    data class AppDetails(val app: PackageName) : Opening
+
     /** Opens nothing, but sets the Sleep Timer to [minutes], or stops it for null. */
     data class SetSleepTimer(val minutes: Int?) : Opening
 
@@ -300,6 +315,7 @@ val Tile.opens: Opening?
         is Tile.SearchBox -> Opening.TypeSearch
         is Tile.Found -> Opening.InJellyfin(item.jellyfinItemId)
         is Tile.AppChoice -> Opening.ChangeSettings(settings)
+        is Tile.TurnOffChoice -> Opening.AppDetails(choice.app.packageName)
         is Tile.Placeholder -> null
     }
 
@@ -321,7 +337,7 @@ private fun heading(tile: Tile, section: Section, page: SettingsPage?): Heading 
     is Tile.ContinueWatching -> Heading(tile.item.title, tile.detail)
     is Tile.InLibrary -> Heading(tile.poster.title, tile.detail)
     is Tile.Theme -> Heading(page?.title ?: section.name, tile.detail)
-    is Tile.Update, is Tile.Setting, is Tile.AppChoice -> Heading(page?.title ?: section.name, page?.hint.orEmpty())
+    is Tile.Update, is Tile.Setting, is Tile.AppChoice, is Tile.TurnOffChoice -> Heading(page?.title ?: section.name, page?.hint.orEmpty())
     is Tile.SearchBox -> Heading(if (tile.term.isEmpty()) section.name else "\u201c${tile.term}\u201d", tile.detail)
     is Tile.Found -> Heading(tile.item.title, tile.detail)
     is Tile.Placeholder -> Heading(page?.title ?: section.name, if (page == null) tile.message else "")
@@ -439,7 +455,11 @@ fun screenState(
         // Continue Watching is the shelf at the top, so it comes first.
         Section.Home -> continueWatching.take(shownOnHome) + document?.home?.launchTiles.orEmpty().map(Tile::Launch)
         Section.Watch -> rows.flatMap { it.tiles }
-        Section.Apps -> if (page != null) appChoices(installedApps, settings) else appTiles(installedApps, settings, document?.defaultArtwork)
+        Section.Apps -> when (page) {
+            null -> appTiles(installedApps, settings, homeSettings.appsToTurnOff, document?.defaultArtwork)
+            SettingsPage.TurnOffApps -> turnOffChoices(homeSettings.appsToTurnOff)
+            else -> appChoices(installedApps, settings)
+        }
         Section.Search -> searchTiles(search, installedApps, jellyfinConnected = homeSettings.jellyfin != null)
         Section.Settings -> {
             val themes = document?.themes.orEmpty().map { Tile.Theme(it, current = it.name == document?.theme) }

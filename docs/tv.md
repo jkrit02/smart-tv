@@ -103,7 +103,23 @@ See [ADR-0011](adr/0011-accessibility-service-turns-the-tv-off.md).
 
 ## Apps
 
-Apps lists every app on the TV. **Show or hide apps**, its last button, hides the ones you don't use and brings them back. An app you install later is shown. Hiding one only takes it out of Apps: it stays installed, and on Home if it's there. This stays through updates too.
+Apps lists every app on the TV. **Show or hide apps**, after them, hides the ones you don't use and brings them back. An app you install later is shown. Hiding one only takes it out of Apps: it stays installed, and on Home if it's there. This stays through updates too.
+
+### Turning apps off
+
+**Turn off apps**, the last button, is for the apps that came with the TV and you don't want. It works on the TV alone:
+
+1. Choose an app. The TV's own page about it opens.
+2. Choose **Disable**, or **Uninstall** if the TV offers that, and confirm.
+3. Press Back until you're in Shell again. The app now says **Turned off**.
+
+An app that's off stays on the TV but can't run, and is gone from Apps. **To bring it back**, choose it in the same list, then **Enable**. An app you uninstalled comes back from the Play Store, if it's there.
+
+The list leaves out what the TV may need, such as its home screen, settings, inputs, keyboard and the Play Store. If you don't know what an app is, leave it on. Some TVs don't let certain apps be turned off, and then their page has no **Disable**.
+
+Some TVs also track what you watch, with no app to turn off. Look for that under **Privacy** in the TV's settings.
+
+See [ADR-0014](adr/0014-the-tvs-own-page-turns-apps-off.md) for how and why.
 
 ## Updating
 

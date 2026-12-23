@@ -17,14 +17,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import lab.shell.screen.Opening
 import lab.shell.screen.SettingsPage
 import lab.shell.screen.HomeButton
 import lab.shell.screen.HomeButtonAction
 import lab.shell.screen.HomeSettings
+import lab.shell.screen.AppToTurnOff
 import lab.shell.screen.ViewerAction
 import lab.shell.screen.ViewerState
 import lab.shell.screen.key
@@ -56,6 +59,8 @@ import lab.shell.tv.ShellUpdater
 import lab.shell.tv.SleepTimerService
 import lab.shell.tv.installedShell
 import lab.shell.tv.installedApps
+import lab.shell.tv.appsToTurnOff
+import lab.shell.tv.openAppDetails
 import lab.shell.tv.screensaverWait
 import lab.shell.tv.open
 import lab.shell.tv.openInJellyfin
@@ -71,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private val viewer = mutableStateOf(ViewerState())
     private val appIcons by lazy { AppIcons(packageManager, (AppIconSize.value * resources.displayMetrics.density).roundToInt()) }
     private var loadingIcons: Job? = null
+    private val toTurnOff = mutableStateOf(emptyList<AppToTurnOff>())
     private val themeChoiceStore by lazy { ThemeChoiceStore(this) }
     /** The Theme the viewer chose in Settings, or null for the built-in one. */
     private var themeChoice: ThemeName? = null
@@ -125,7 +131,7 @@ class MainActivity : ComponentActivity() {
     /** What Home and Jellyfin are set to. Read as Compose state. */
     private fun homeSettings() = HomeSettings(
         named().tiles, onTheTv.value.launchTiles(tvHome.chosenTiles).map { it.key }, onTheTv.value.inputs, tvHome.jellyfin,
-        jellyfinSetup.servers.value, jellyfinSetup.state.value, homeButton.value,
+        jellyfinSetup.servers.value, jellyfinSetup.state.value, homeButton.value, toTurnOff.value,
     )
 
     private fun connectJellyfin(connection: JellyfinConnection?) {
@@ -223,6 +229,7 @@ class MainActivity : ComponentActivity() {
                         Opening.DisconnectJellyfin -> connectJellyfin(null)
                         is Opening.ChangeSettings -> change(opening.settings)
                         is Opening.HomeButton -> act(opening.action)
+                        is Opening.AppDetails -> openAppDetails(this, opening.app)
                         is Opening.SetSleepTimer -> SleepTimerService.set(opening.minutes)
                         Opening.AllowSleepTimer -> SleepTimerService.openPermission(this)
                         Opening.ShowReleaseNotes -> showsReleaseNotes.value = true
@@ -285,11 +292,15 @@ class MainActivity : ComponentActivity() {
         if (isRescue) return
         homeButton.value = homeButton(this)
         contentResolver.registerContentObserver(Secure.getUriFor(Secure.ENABLED_ACCESSIBILITY_SERVICES), false, homeButtonChanges)
-        // Apps may have been installed or removed, and Inputs named, while the viewer was elsewhere.
+        // Apps may have been installed, removed or turned off, and Inputs named, while the viewer was elsewhere.
         val now = OnTheTv(tvInputs(this), installedApps(this))
         onTheTv.value = now
         loadingIcons?.cancel()
-        loadingIcons = lifecycleScope.launch { appIcons.load(now.apps) }
+        loadingIcons = lifecycleScope.launch {
+            // It asks the TV about each App, so not on the main thread.
+            toTurnOff.value = withContext(Dispatchers.Default) { appsToTurnOff(applicationContext) }
+            appIcons.load((now.apps + toTurnOff.value.map { it.app }).distinctBy { it.packageName })
+        }
     }
 
     override fun onPause() {

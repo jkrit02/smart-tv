@@ -133,6 +133,8 @@ internal val Magnifier by lazy { path("M44 26A18 18 0 1 1 8 26A18 18 0 1 1 44 26
 internal val PlayScreen by lazy { path("M8 12H56V46H8ZM22 56H42M28 22L40 29L28 36Z") }
 /** An eye, for showing and hiding. */
 internal val Eye by lazy { path("M6 32Q32 6 58 32Q32 58 6 32ZM32 24A8 8 0 1 1 32 40A8 8 0 1 1 32 24Z") }
+/** A power sign, for turning off. */
+internal val Power by lazy { path("M32 8V32M20 15A21 21 0 1 0 44 15") }
 private val Next by lazy { path("M24 12L44 32L24 52") }
 
 /**

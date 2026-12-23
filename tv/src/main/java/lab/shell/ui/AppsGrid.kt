@@ -34,9 +34,11 @@ import androidx.compose.ui.unit.sp
 import lab.shell.document.Destination
 import lab.shell.document.PackageName
 import lab.shell.screen.Screen
+import lab.shell.screen.SettingsPage
 import lab.shell.screen.Tile
+import lab.shell.screen.pageKey
 
-/** The Apps Section, or its page that shows and hides Apps: a grid of buttons, each with the App's own icon and its name. */
+/** The Apps Section, or a page of it that shows and hides Apps or turns them off: a grid of buttons, each with the App's own icon and its name. */
 @Composable
 internal fun AppsGrid(
     screen: Screen,
@@ -66,7 +68,11 @@ internal fun AppsGrid(
                     tile.app.label, tile.detail, appIcons(tile.app.packageName), PlayScreen, tile.hidden,
                     wantsFocus(tile), { onFocus(tile) }, { onChoose(tile) }, requester,
                 )
-                is Tile.Setting -> AppButton(tile.title, tile.value, null, Eye, false, wantsFocus(tile), { onFocus(tile) }, { onChoose(tile) }, requester)
+                is Tile.TurnOffChoice -> AppButton(
+                    tile.choice.app.label, tile.detail, appIcons(tile.choice.app.packageName), PlayScreen, tile.choice.isOff,
+                    wantsFocus(tile), { onFocus(tile) }, { onChoose(tile) }, requester,
+                )
+                is Tile.Setting -> AppButton(tile.title, tile.value, null, if (tile.key == pageKey(SettingsPage.TurnOffApps)) Power else Eye, false, wantsFocus(tile), { onFocus(tile) }, { onChoose(tile) }, requester)
                 else -> Unit
             }
         }

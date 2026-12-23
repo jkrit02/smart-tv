@@ -2,6 +2,10 @@
 
 What each release changes for whoever watches the TV, newest first. The TV shows it in Settings, under What's new, and a release takes its notes from here. Start each version with `## 1.2.3`, then one `- ` line per change.
 
+## 0.11.0
+
+- Turn off the apps that came with the TV and you don't want: Turn off apps, at the end of Apps, opens the TV's own page for each, and shows which are off so you can bring them back
+
 ## 0.10.1
 
 - The TV now finds new versions by itself: when there is one, Settings shows Update now
