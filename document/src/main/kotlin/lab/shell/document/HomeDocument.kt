@@ -97,20 +97,20 @@ data class WatchContent(
     val libraryRows: List<LibraryRow> = emptyList(),
 )
 
-/** One Library Row: some of the films or series in Jellyfin that the viewer isn't watching yet. */
+/** One Library Row: some of the movies or series in Jellyfin that the viewer isn't watching yet. */
 data class LibraryRow(val kind: LibraryRowKind, val posters: List<Poster>)
 
 /** The Library Rows there are, in the order Watch shows them. */
 enum class LibraryRowKind {
-    /** The unwatched films last added to Jellyfin. */
+    /** The unwatched movies last added to Jellyfin. */
     NewFilms,
     /** The series with something unwatched that last had an episode added. */
     NewShows,
-    /** Other unwatched films, picked at random, anew each day. */
+    /** Other unwatched movies, picked at random, anew each day. */
     UnseenFilms,
 }
 
-/** A film or series in a Library Row. */
+/** A movie or series in a Library Row. */
 data class Poster(
     val jellyfinItemId: JellyfinItemId,
     val title: String,

@@ -31,7 +31,7 @@ class WatchTest {
     fun `it shows the Library Rows, and not what Home shows already`() {
         val screen = watch(shownOnHome = 2)
 
-        assertEquals(listOf("New films", "New shows and episodes"), screen.titles)
+        assertEquals(listOf("New movies", "New shows and episodes"), screen.titles)
         assertEquals(listOf("library:d", "library:a"), screen.contentPane.map { it.key })
         assertEquals(null, screen.openOnShelf)
     }
@@ -40,7 +40,7 @@ class WatchTest {
     fun `what Home has no room for comes last`() {
         val screen = watch(shownOnHome = 1)
 
-        assertEquals(listOf("New films", "New shows and episodes", "Continue Watching"), screen.titles)
+        assertEquals(listOf("New movies", "New shows and episodes", "Continue Watching"), screen.titles)
         assertEquals(listOf("watch:h"), screen.rows.last().tiles.map { it.key })
     }
 

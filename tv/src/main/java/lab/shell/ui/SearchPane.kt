@@ -107,7 +107,7 @@ private fun SearchField(tile: Tile.SearchBox, wantsFocus: Boolean, onFocus: () -
     ) {
         Icon(Magnifier, 24.dp) { palette.onPlain(colour, lift.value) }
         BasicText(
-            if (blank) "Film, show or app" else tile.term,
+            if (blank) "Movie, show or app" else tile.term,
             style = TextStyle(fontFamily = ShellFont, fontSize = 20.sp, fontWeight = if (blank) FontWeight.Medium else FontWeight.Bold),
             color = { palette.onPlain(colour, lift.value) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )

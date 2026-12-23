@@ -5,18 +5,20 @@ What each release changes for whoever watches the TV, newest first. The TV shows
 ## 0.10.1
 
 - The TV now finds new versions by itself: when there is one, Settings shows Update now
+- What's new scrolls through a version with a long list of changes, so you can read all of it
+- Movies are called movies everywhere, no longer films
 
 ## 0.10.0
 
 - Settings is tidier: one list, with a few words on what each setting changes
 - Themes have their own menu in Settings
 - Name your HDMI ports, such as PlayStation, in Settings under HDMI names
-- Watch is now for finding something new: the latest films and shows on your Jellyfin, and films you haven't seen
+- Watch is now for finding something new: the latest movies and shows on your Jellyfin, and movies you haven't seen
 - Continue Watching is on Home, or in Watch if you prefer, no longer in both
 - Apps show their own icons
 - Hide the apps you don't use, and bring them back, with Show or hide apps at the end of Apps
 - A screensaver shows artwork from your Jellyfin and the clock when the TV is left alone; change when it starts, or turn it off, in Settings
-- Search finds a film or show in your Jellyfin, or an app on the TV
+- Search finds a movie or show in your Jellyfin, or an app on the TV
 - The Home button can open this app: turn it on in Settings, under Home button. TVs with Android 13 or later may need a computer for that, once. The TV keeps its own home screen, and holding Home opens it
 - If the app ever can't start, it says so and offers the TV's own home screen
 - Works on Android TV 8 and later

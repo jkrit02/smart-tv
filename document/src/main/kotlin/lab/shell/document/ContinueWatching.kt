@@ -131,7 +131,7 @@ class ContinueWatching<A : Any>(
         )
     }
 
-    /** E.g. "S2 · E5 — 18 min left" for an episode, "1 h 12 min left" for a film, "S2 · E6 — 48 min" for one not started. */
+    /** E.g. "S2 · E5 — 18 min left" for an episode, "1 h 12 min left" for a movie, "S2 · E6 — 48 min" for one not started. */
     private fun JellyfinItem.detail(position: Long): String {
         val episode = when {
             type != JellyfinItemType.Episode || episodeNumber == null -> null

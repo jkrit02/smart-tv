@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import lab.shell.document.JellyfinSettings
 import lab.shell.document.LibraryArt
 
-/** One film's or series' art, ready for the Screensaver to draw across the whole screen. */
+/** One movie's or series' art, ready for the Screensaver to draw across the whole screen. */
 class ScreensaverPicture(val title: String, val image: ImageBitmap)
 
 /** The Screensaver's pictures from [connection]'s library. */

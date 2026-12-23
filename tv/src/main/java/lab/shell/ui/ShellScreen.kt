@@ -156,7 +156,7 @@ fun ShellScreen(
                 KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done), onTyped, onAskingDone,
             )
             Opening.TypeSearch -> TextDialog(
-                "Search", "", "A film, a show or an app.", MAX_SEARCH_TERM, "Search",
+                "Search", "", "A movie, a show or an app.", MAX_SEARCH_TERM, "Search",
                 KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search), onTyped, onAskingDone,
             )
             null -> Unit

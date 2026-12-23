@@ -74,19 +74,19 @@ internal class Jellyfin(settings: JellyfinSettings, private val http: HttpGet) {
             "&sortBy=DatePlayed&sortOrder=Descending&limit=500&enableUserData=true&enableImages=false",
     )
 
-    /** The films and series the user [userId] may see whose title matches [term], best match first, as Jellyfin orders them. */
+    /** The movies and series the user [userId] may see whose title matches [term], best match first, as Jellyfin orders them. */
     fun search(userId: String, term: String): List<JellyfinItem> = items(
         "/Items?userId=${encode(userId)}&searchTerm=${encode(term)}&recursive=true&includeItemTypes=Movie,Series" +
             "&limit=$MOST_FOUND&enableTotalRecordCount=false&enableUserData=false&enableImages=false",
     )
 
-    /** The [limit] unwatched films last added, newest first. */
+    /** The [limit] unwatched movies last added, newest first. */
     fun newFilms(userId: String, limit: Int): List<JellyfinItem> = items(unwatchedFilms(userId) + "&sortBy=DateCreated&sortOrder=Descending&limit=$limit")
 
-    /** [limit] unwatched films picked at random: others every time it's asked. */
+    /** [limit] unwatched movies picked at random: others every time it's asked. */
     fun someFilms(userId: String, limit: Int): List<JellyfinItem> = items(unwatchedFilms(userId) + "&sortBy=Random&limit=$limit")
 
-    /** Those of the films [ids] that are still there and unwatched, in no given order. */
+    /** Those of the movies [ids] that are still there and unwatched, in no given order. */
     fun stillUnwatched(userId: String, ids: List<String>): List<JellyfinItem> =
         items(unwatchedFilms(userId) + "&ids=${encode(ids.joinToString(","))}")
 
@@ -99,7 +99,7 @@ internal class Jellyfin(settings: JellyfinSettings, private val http: HttpGet) {
     private fun library(userId: String, type: String) =
         "/Items?userId=${encode(userId)}&recursive=true&includeItemTypes=$type&collapseBoxSetItems=false" +
             "&enableUserData=true&enableImageTypes=${JellyfinImageType.Primary.apiName}&imageTypeLimit=1"
-    /** Films and series with a backdrop image that the user [userId] may see, a handful in random order, for the Screensaver. */
+    /** Movies and series with a backdrop image that the user [userId] may see, a handful in random order, for the Screensaver. */
     fun anyWithBackdrops(userId: String): List<JellyfinItem> = items(
         "/Items?userId=${encode(userId)}&recursive=true&includeItemTypes=Movie,Series&imageTypes=Backdrop&collapseBoxSetItems=false" +
             "&sortBy=Random&limit=50&enableUserData=false&$IMAGES_QUERY",
@@ -173,7 +173,7 @@ internal data class JellyfinItem(
     @SerialName("ParentIndexNumber") val seasonNumber: Int? = null,
     /** The episode's number in its season, for an episode. */
     @SerialName("IndexNumber") val episodeNumber: Int? = null,
-    /** The year a film came out, or a series began. */
+    /** The year a movie came out, or a series began. */
     @SerialName("ProductionYear") val year: Int? = null,
     /** Its length, in ticks of 100 ns. */
     @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
@@ -196,7 +196,7 @@ internal data class JellyfinItem(
             ?: tagged(JellyfinImageType.Thumb)
             ?: tagged(JellyfinImageType.Primary)
 
-    /** The upright image of a film or series, or null if it has none. */
+    /** The upright image of a movie or series, or null if it has none. */
     val cover: JellyfinImage? get() = tagged(JellyfinImageType.Primary)
 
     private fun tagged(type: JellyfinImageType) = imageTags[type.apiName]?.let { JellyfinImage(id, type, it) }
