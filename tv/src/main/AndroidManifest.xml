@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Shell gets Continue Watching from Jellyfin, over plain HTTP on the home network, and its updates from GitHub. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The Shell updates itself (ADR-0007). Android 11 asks the viewer to confirm each update; the
+         second permission lets Android 12 and later take one without asking. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Never used to draw over other Apps: it's what lets the Shell come back by itself after an update (UpdatedReceiver),
+         as Android stops an App from opening a screen from the background without it. tv-setup allows it. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Android 11 package visibility: the Apps Section lists, and opens, the Apps the TV lists and its Settings App. -->
+    <queries>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- The TV's settings for accessibility and for one App, where the viewer turns things on. -->
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
+            <data android:scheme="package" />
+        </intent>
+        <!-- The TV's own home screen, which Settings can open and bring back (ADR-0012). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- The TV's Inputs, which Settings offers as Launch Tiles. -->
+        <intent>
+            <action android:name="android.media.tv.TvInputService" />
+        </intent>
+    </queries>
+
+    <!-- No backup, as what the Shell keeps may include a Jellyfin token (ADR-0006), which stays on the TV. -->
+    <application
+        android:label="Shell"
+        android:allowBackup="false"
+        android:banner="@android:drawable/sym_def_app_icon"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:usesCleartextTraffic="true">
+        <!-- The TV's home screen once the vendor launcher is disabled (see docs/tv.md): it answers HOME. -->
+        <activity android:name=".MainActivity" android:exported="true"
+            android:screenOrientation="landscape" android:launchMode="singleTask"
+            android:stateNotNeeded="true" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- Makes the Home button open the Shell, once the viewer turns it on in the TV's settings (ADR-0012). -->
+        <service android:name=".tv.HomeButtonService" android:exported="true" android:process=":homebutton"
+            android:label="@string/home_button"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_button_service" />
+        </service>
+        <!-- Turns the TV off for the Sleep Timer, once the viewer allows it in the TV's Accessibility settings (ADR-0011).
+             Only the TV itself can start it. Before Android 9 no App can turn the TV off. -->
+        <service android:name=".tv.SleepTimerService" android:exported="true" android:label="@string/sleep_timer"
+            android:enabled="@bool/has_sleep_timer"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/sleep_timer_service" />
+        </service>
+        <!-- Told by the TV how installing an update is going. -->
+        <receiver android:name=".tv.UpdateResultReceiver" android:exported="false" />
+        <!-- Told by the TV that a new Shell has replaced the one before. -->
+        <receiver android:name=".tv.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

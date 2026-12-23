@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# A fake gh: `gh release download` gives the latest release's APK (a file saying so), or as many as
+# $FAKE_TV/release-apks says.
+echo "gh $*" >> "$FAKE_TV/calls"
+[ "$1 $2" = "release download" ] || { echo "fake gh: unexpected: $*" >&2; exit 99; }
+dir=.; while [ $# -gt 0 ]; do [ "$1" = --dir ] && dir="$2"; shift; done
+for i in $(seq 1 "$(cat "$FAKE_TV/release-apks" 2>/dev/null || echo 1)"); do
+  echo "release apk" > "$dir/smart-tv-9.9.$((8 + i)).apk"
+done

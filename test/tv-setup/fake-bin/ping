@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# A fake ping: pinging the TV's address puts it in the neighbour table, as the real ping sweep does.
+target="${*: -1}"
+echo "ping $target" >> "$FAKE_TV/calls"
+if [ -e "$FAKE_TV/neigh-after-sweep" ] && grep -q "^$target " "$FAKE_TV/neigh-after-sweep"; then
+  cat "$FAKE_TV/neigh-after-sweep" >> "$FAKE_TV/neigh"
+fi
+exit 1

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# A fake sleep: the fake TV answers at once, so budget-check.sh's waits for the real one are cut short.
+exec /bin/sleep 0.01

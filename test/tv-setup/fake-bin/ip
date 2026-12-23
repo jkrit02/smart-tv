@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# A fake `ip`: the neighbour table is $FAKE_TV/neigh, and `ip route get` answers from $FAKE_TV/route (the
+# laptop's own route out: none when it's empty).
+echo "ip $*" >> "$FAKE_TV/calls"
+case "${1:-} ${2:-}" in
+  "-4 route") cat "$FAKE_TV/route" 2>/dev/null || true ;;
+  *) cat "$FAKE_TV/neigh" 2>/dev/null || true ;;
+esac

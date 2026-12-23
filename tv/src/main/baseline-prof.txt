@@ -1,0 +1,7 @@
+# What the TV compiles ahead of time when the Shell updates itself (see dexMetadata in UpdateDownload.kt): all of the
+# Shell and of Compose, which is what `cmd package compile -m speed` does after installing over ADB.
+HSPLlab/shell/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Llab/shell/**;
+Landroidx/compose/**;

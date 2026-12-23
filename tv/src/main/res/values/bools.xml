@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether an accessibility service can turn the TV off, which came with Android 9. -->
+    <bool name="has_sleep_timer">false</bool>
+</resources>

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# A fake adb: one TV whose state is files in $FAKE_TV (see ../run.sh), every call logged to $FAKE_TV/calls.
+set -u
+echo "adb $*" >> "$FAKE_TV/calls"
+if [ "${1:-}" = connect ]; then
+  [ -e "$FAKE_TV/offline" ] && { echo "failed to connect to $2"; exit 1; }
+  echo "connected to $2"; exit 0
+fi
+[ "${1:-}" = -s ] && shift 2
+cmd="${1:-}"; shift
+has() { grep -qx "package:$1" "$FAKE_TV/packages"; }
+# without FILE LINE: FILE without that line (sed -i differs between GNU and BSD)
+without() { grep -vxF -- "$2" "$1" > "$1.new" || true; mv "$1.new" "$1"; }
+case "$cmd" in
+  get-state) [ -e "$FAKE_TV/offline" ] && { echo "error: device offline" >&2; exit 1; }; echo device ;;
+  install)
+    apk="${*: -1}"
+    if [ -e "$FAKE_TV/signed-otherwise" ] && has lab.shell; then
+      echo "Performing Streamed Install"
+      echo "adb: failed to install $apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package lab.shell signatures do not match previously installed version; ignoring!]"
+      exit 1
+    fi
+    if [ -e "$FAKE_TV/newer" ] && has lab.shell; then  # checked before the signature, as Android does
+      echo "Performing Streamed Install"
+      echo "adb: failed to install $apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"
+      exit 1
+    fi
+    echo "Performing Streamed Install"; echo Success
+    echo verify > "$FAKE_TV/compiled"  # as a fresh install is
+    has lab.shell || echo package:lab.shell >> "$FAKE_TV/packages" ;;
+  uninstall)
+    without "$FAKE_TV/packages" "package:$1"; rm -f "$FAKE_TV/signed-otherwise" "$FAKE_TV/newer" "$FAKE_TV/may-install"; echo Success ;;
+  shell)
+    line="$*"
+    case "$line" in
+      "pm list packages -d") grep -xFf "$FAKE_TV/disabled" "$FAKE_TV/packages" || true ;;
+      "pm list packages"*) cat "$FAKE_TV/packages" ;;
+      "pm disable-user --user 0 "*)
+        p="${line##* }"; echo "package:$p" >> "$FAKE_TV/disabled"
+        echo "Package $p new state: disabled-user" ;;
+      "pm enable "*)
+        p="${line##* }"; without "$FAKE_TV/disabled" "package:$p"
+        echo "Package $p new state: enabled" ;;
+      "cmd package resolve-activity --brief"*)
+        # HOME goes to the one chosen, on a TV that lets it be, or else the first enabled launcher there is, the
+        # vendor's outranking the Shell; a home screen that tv-setup doesn't know outranks them all
+        for p in $(cat "$FAKE_TV/chosen" 2>/dev/null) com.example.home com.google.android.tvlauncher com.google.android.apps.tv.launcherx lab.shell; do
+          if has "$p" && ! grep -qx "package:$p" "$FAKE_TV/disabled"; then
+            echo "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true"
+            echo "$p/.MainActivity"
+            exit 0
+          fi
+        done
+        echo "No activity found" ;;
+      "cmd package set-home-activity --user 0 "*)
+        [ -e "$FAKE_TV/home-can-be-chosen" ] && { p="${line##* }"; echo "${p%%/*}" > "$FAKE_TV/chosen"; }
+        echo Success ;;
+      "cmd package query-activities --brief"*)
+        echo "2 activities found:"
+        for p in $(sed 's/^package://' "$FAKE_TV/packages"); do echo "  $p/.MainActivity"; done ;;
+      "settings get secure enabled_accessibility_services") cat "$FAKE_TV/services" 2>/dev/null || echo null ;;
+      "settings put secure enabled_accessibility_services "*)
+        [ -e "$FAKE_TV/no-services" ] || echo "${line##* }" > "$FAKE_TV/services" ;;
+      "settings delete secure enabled_accessibility_services") rm -f "$FAKE_TV/services"; echo "Deleted 1 rows" ;;
+      "settings put secure accessibility_enabled "*) ;;
+      "dumpsys window windows") if [ -e "$FAKE_TV/rescue" ]; then echo "  Window #3 Window{1f u0 ShellRescue}:"; fi ;;
+      "pidof lab.shell")
+        # a Shell that crashes has another process each time, or none
+        if [ -e "$FAKE_TV/crashes" ]; then grep -c pidof "$FAKE_TV/calls"; else echo 4321; fi ;;
+      "appops set lab.shell ACCESS_RESTRICTED_SETTINGS allow") echo "Error: Unknown operation string: ACCESS_RESTRICTED_SETTINGS" >&2; exit 255 ;;
+      "appops set lab.shell REQUEST_INSTALL_PACKAGES allow")
+        [ -e "$FAKE_TV/no-appops" ] && { echo "Error: Unknown operation string: REQUEST_INSTALL_PACKAGES" >&2; exit 255; }
+        touch "$FAKE_TV/may-install" ;;
+      "appops get lab.shell REQUEST_INSTALL_PACKAGES")
+        if [ -e "$FAKE_TV/may-install" ]; then echo "REQUEST_INSTALL_PACKAGES: allow"
+        else echo "No operations."; echo "Default mode: default"; fi ;;
+      "appops set lab.shell SYSTEM_ALERT_WINDOW allow")
+        [ -e "$FAKE_TV/no-appops" ] && { echo "Error: Unknown operation string: SYSTEM_ALERT_WINDOW" >&2; exit 255; }
+        touch "$FAKE_TV/may-return" ;;
+      "appops get lab.shell SYSTEM_ALERT_WINDOW")
+        if [ -e "$FAKE_TV/may-return" ]; then echo "SYSTEM_ALERT_WINDOW: allow"
+        else echo "No operations."; echo "Default mode: default"; fi ;;
+      "dumpsys package lab.shell") has lab.shell && echo "    lastUpdateTime=2026-11-16 19:03:02" || true ;;
+      "dumpsys package dexopt")
+        echo "Dexopt state:"
+        if has lab.shell; then
+          echo "  [lab.shell]"; echo "    path: /data/app/lab.shell-1/base.apk"
+          echo "      arm: [status=$(cat "$FAKE_TV/compiled")] [reason=install]"
+        fi ;;
+      "cmd package compile -m speed -f lab.shell") echo speed > "$FAKE_TV/compiled"; echo Success ;;
+      "am start -n lab.shell/.MainActivity")
+        if [ -e "$FAKE_TV/wont-start" ]; then echo "Starting: Intent { cmp=lab.shell/.MainActivity }"
+          echo "Error type 3"; echo "Error: Activity class {lab.shell/lab.shell.MainActivity} does not exist."
+        else echo "Starting: Intent { cmp=lab.shell/.MainActivity }"; fi ;;
+      "am start"*) echo "Starting: Intent { ... }" ;;
+      "getprop ro.serialno") cat "$FAKE_TV/serial" 2>/dev/null || echo FAKESERIAL ;;
+      # what budget-check.sh measures with: frame stats and memory as captured from the TV, and the D-pad walk
+      "dumpsys gfxinfo lab.shell reset") ;;
+      "dumpsys gfxinfo lab.shell") cat "$FAKE_TV/gfxinfo" ;;
+      "dumpsys meminfo lab.shell") cat "$FAKE_TV/meminfo" ;;
+      "for r in "*"input keyevent"*) ;;
+      *) echo "fake adb: unexpected shell command: $line" >&2; exit 99 ;;
+    esac ;;
+  *) echo "fake adb: unexpected command: $cmd $*" >&2; exit 99 ;;
+esac

@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# Everything done to a TV from a computer, once per TV: install the Shell, let it install its own updates (ADR-0007) and
+# have the Home button open it (ADR-0012). What's on Home, and the Jellyfin it's connected to, are
+# then chosen in Settings on the TV. Running it again doesn't reinstall unless told to.
+#
+# Usage: ./tv-setup <tv> [--apk FILE | --build | --release]
+#        ./tv-setup <tv> --replace-home   the same, turning the vendor home screen off
+#        ./tv-setup <tv> --undo           give Home back to the vendor home screen
+#   <tv>          the TV's IP, or --mac MAC [--subnet A.B.C] to find it by its MAC address, pinging
+#                 A.B.C.1-254 first if it isn't in the neighbour table yet (by default the laptop's own /24)
+#   --apk FILE    install this APK
+#   --build       build the Shell from this checkout and install it
+#   --release     install the latest GitHub Release's APK; the default when the Shell isn't installed yet
+# Whether it installs or not, a Shell not compiled ahead of time (speed) is compiled.
+# The vendor home screen stays as it is, so a TV is never without one. --replace-home turns it off, so that it never shows,
+# not even as the TV starts; but uninstalling the Shell then leaves the TV with a black home screen until the vendor's is
+# turned on again (docs/tv.md). It's only turned off once the Shell runs, and turned on again if Home still doesn't open the Shell.
+# Exit: 0 set up, 1 the Shell couldn't be installed or started, 2 TV/ADB/usage problem (as budget-check.sh).
+# Environment: ADB (the adb to use), JAVA_HOME and ANDROID_HOME (for --build; default ~/android-dev/jdk and
+# ~/android-dev/sdk), SMART_TV_REPO (whose releases --release fetches, default jkrit02/smart-tv), SWEEP_WAIT
+# (seconds to wait for the ping sweep, default 3).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PACKAGE="lab.shell"
+. "$HERE/lib/find-tv.sh"
+REPO="${SMART_TV_REPO:-jkrit02/smart-tv}"
+
+APK_SOURCE="" APK="" MODE=setup REPLACE_HOME=""
+apk_source() { [ -z "$APK_SOURCE" ] || usage_error "One APK at a time: --apk, --build or --release"; APK_SOURCE="$1"; }
+while [ $# -gt 0 ]; do
+  if tv_argument "$@"; then shift "$TV_SHIFT"; continue; fi
+  case "$1" in
+    --apk) [ $# -gt 1 ] || usage_error "--apk needs an APK file"; apk_source apk; APK="$2"; shift 2 ;;
+    --build) apk_source build; shift ;;
+    --release) apk_source release; shift ;;
+    --undo) MODE=undo; shift ;;
+    --replace-home) REPLACE_HOME=yes; shift ;;
+    -h|--help) show_help; exit 0 ;;
+    *) usage_error "Unknown option: $1" ;;
+  esac
+done
+
+need_tv
+[ "$MODE" = setup ] || [ -z "$APK_SOURCE$REPLACE_HOME" ] || usage_error "--undo takes only the TV"
+if [ "$APK_SOURCE" = apk ]; then
+  [ -f "$APK" ] || usage_error "No APK at $APK"
+  APK="$(cd "$(dirname "$APK")" && pwd)/$(basename "$APK")"
+fi
+
+find_tv || exit 2
+echo "TV at $TV"
+tv() { "$ADB" -s "$S" shell "$@"; }
+shell_installed() { tv pm list packages "$PACKAGE" | tr -d '\r' | grep -qxF "package:$PACKAGE"; }
+
+# The vendor home screen is one of these launcher packages, which on most TVs outrank the Shell for the HOME intent:
+# Android TV's, Google TV's, and the older Leanback one. Disabling one (for the TV's user) hands Home, and
+# powering the TV on, to the Shell; it stays installed, so enabling it again gives Home back. Each is only
+# touched if it's on the TV.
+LAUNCHERS="com.google.android.tvlauncher com.google.android.apps.tv.launcherx com.google.android.leanbacklauncher"
+launchers_where() {  # launchers_where [-d]: the known launchers installed (-d: and disabled)
+  tv pm list packages "$@" | tr -d '\r' | sed -n 's/^package://p' | grep -xF "$(tr ' ' '\n' <<<"$LAUNCHERS")" || true
+}
+home_opens() {
+  tv cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME |
+    tr -d '\r' | tail -1 | sed 's,/.*,,'
+}
+
+# The Shell's accessibility service, which opens it with the Home button; other Apps may have services on too, in one list
+# parted by colons.
+SERVICE="$PACKAGE/$PACKAGE.tv.HomeButtonService"
+services() { tv settings get secure enabled_accessibility_services | tr -d '\r' | grep -vx null | tr ':' '\n' | sed '/^$/d' || true; }
+service_is_on() { services | grep -qxF "$SERVICE"; }
+service_on() {
+  # Android 13 and later refuse an App's services when it was installed from a file, and their TVs have no way to allow it.
+  # Older ones don't know of it.
+  tv appops set "$PACKAGE" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1 || true
+  service_is_on || tv settings put secure enabled_accessibility_services "$( (services; echo "$SERVICE") | paste -sd: -)"
+  tv settings put secure accessibility_enabled 1
+}
+service_off() {
+  service_is_on || return 0
+  local others; others=$(services | grep -vxF "$SERVICE" | paste -sd: - || true)
+  if [ -n "$others" ]; then tv settings put secure enabled_accessibility_services "$others"
+  else tv settings delete secure enabled_accessibility_services >/dev/null; tv settings put secure accessibility_enabled 0; fi
+}
+
+if [ "$MODE" = undo ]; then
+  disabled=$(launchers_where -d)
+  if service_is_on; then was_on=yes; else was_on=""; fi
+  service_off
+  if [ -z "$disabled$was_on" ] && [ "$(home_opens)" != "$PACKAGE" ]; then
+    echo "The vendor home screen isn't disabled; Home opens $(home_opens)"
+    exit 0
+  fi
+  for p in $disabled; do tv pm enable "$p" >/dev/null; done
+  if [ "$(home_opens)" = "$PACKAGE" ]; then  # the Shell was chosen rather than the vendor's disabled: choose that again
+    vendor=$(tv cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME |
+      tr -d '\r' | sed 's/^ *//' | grep -F "$(tr ' ' '\n' <<<"$LAUNCHERS" | sed 's,$,/,')" | head -1 || true)
+    [ -z "$vendor" ] || tv cmd package set-home-activity --user 0 "$vendor" >/dev/null 2>&1 || true
+  fi
+  tv am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
+  echo "Home opens $(home_opens) again. The Shell is still installed, with its settings."
+  exit 0
+fi
+
+# Running it again shouldn't reinstall, so with no APK asked for, the Shell is only installed when it isn't there yet, and then from the latest release.
+if [ -z "$APK_SOURCE" ] && ! shell_installed; then APK_SOURCE=release; fi
+case "$APK_SOURCE" in
+  build)
+    (cd "$HERE" && JAVA_HOME="${JAVA_HOME:-$HOME/android-dev/jdk}" ANDROID_HOME="${ANDROID_HOME:-$HOME/android-dev/sdk}" \
+      ./gradlew -q :tv:assembleRelease)
+    APK="$HERE/tv/build/outputs/apk/release/tv-release.apk" ;;
+  release)
+    WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+    echo "Fetching the latest release of the Shell..."
+    if command -v gh >/dev/null; then
+      gh release download --repo "$REPO" --pattern 'smart-tv-*.apk' --dir "$WORK"
+    else  # without gh, from the public release
+      url=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
+        sed -n 's/.*"browser_download_url": *"\([^"]*\/smart-tv-[^"]*\.apk\)".*/\1/p' | head -1)
+      [ -n "$url" ] || { echo "No APK found on $REPO's latest release" >&2; exit 1; }
+      (cd "$WORK" && curl -fsSLO "$url")
+    fi
+    apks=("$WORK"/smart-tv-*.apk)
+    [ -f "${apks[0]}" ] || apks=()  # the pattern itself, when nothing matched
+    if [ ${#apks[@]} != 1 ]; then
+      echo "The latest release of $REPO should have one smart-tv-*.apk, and it has ${#apks[@]}" >&2
+      exit 1
+    fi
+    APK="${apks[0]}" ;;
+esac
+
+if [ -n "$APK" ]; then
+  echo "Installing $(basename "$APK")..."
+  if ! result=$("$ADB" -s "$S" install -r "$APK" 2>&1); then
+    echo "$result" >&2
+    case "$result" in
+      *INSTALL_FAILED_UPDATE_INCOMPATIBLE*|*INSTALL_FAILED_VERSION_DOWNGRADE*)
+        # A release and a build on a laptop are signed with different keys, and Android installs neither over the
+        # other; nor an older version over a later one (a build on a laptop is versionCode 1, older than any
+        # release), and it checks that first. Uninstalling is the only way across, and it takes what the Shell
+        # keeps on the TV with it.
+        case "$result" in
+          *DOWNGRADE*) echo "The Shell on the TV is a later version than this one, which can't install over it." >&2 ;;
+          *) echo "The Shell on the TV is signed with another key, so this one can't install over it." >&2 ;;
+        esac
+        echo "Uninstalling it first forgets what it keeps on the TV: its Home tiles, its Jellyfin, its Theme and its other settings." >&2
+        printf 'Uninstall the Shell and install this one? [y/N] ' >&2
+        read -r reply || reply=""
+        case "$reply" in
+          y|Y|yes) "$ADB" -s "$S" uninstall "$PACKAGE" >/dev/null
+                   "$ADB" -s "$S" install -r "$APK" ;;
+          *) echo "Left the Shell on the TV as it was." >&2; exit 1 ;;
+        esac ;;
+      *) exit 1 ;;
+    esac
+  fi
+fi
+
+# A fresh install has no usage profile, so ART runs the Shell (Compose and all) interpreted and JIT-compiled
+# for days, and each focus move then costs ~25 ms of UI thread: about 20% late frames on the TV this was measured on,
+# against ~5% compiled. So whatever was just installed, or a Shell already there that isn't fully compiled
+# ahead of time (the TV's idle-time dexopt only gets it to speed-profile), is compiled now.
+if [ -n "$APK" ] || [ "$(compiled_as)" != speed ]; then
+  echo "Compiling the Shell ahead of time..."
+  tv cmd package compile -m speed -f "$PACKAGE" >/dev/null
+fi
+
+# The Shell updates itself (ADR-0007), which Android only lets it do once it may install Apps. Uninstalling the
+# Shell forgets that, so every run checks it, but only gives it when it's missing: Android restarts the Shell each time
+# it's set, even to what it already was. A TV that refuses still works; only its updates don't.
+may_install() { tv appops get "$PACKAGE" REQUEST_INSTALL_PACKAGES 2>&1 || true; }
+allowed=$(may_install)
+if [[ "$allowed" != *"REQUEST_INSTALL_PACKAGES: allow"* ]]; then
+  tv appops set "$PACKAGE" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+  allowed=$(may_install)
+fi
+case "$allowed" in
+  *"REQUEST_INSTALL_PACKAGES: allow"*) echo "The Shell may install its own updates" ;;
+  *) echo "WARNING: the TV didn't let the Shell install its own updates: $(tr -d '\r' <<<"$allowed")" >&2 ;;
+esac
+# Drawing over other Apps is what Android asks of an App that opens a screen from the background, as the Shell does to
+# come back after an update. Without it the TV shows the App that was open underneath until Home is pressed.
+may_return() { tv appops get "$PACKAGE" SYSTEM_ALERT_WINDOW 2>&1 || true; }
+allowed=$(may_return)
+if [[ "$allowed" != *"SYSTEM_ALERT_WINDOW: allow"* ]]; then
+  tv appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1 || true
+  allowed=$(may_return)
+fi
+case "$allowed" in
+  *"SYSTEM_ALERT_WINDOW: allow"*) echo "The Shell comes back by itself after an update" ;;
+  *) echo "WARNING: after an update, press Home to get back to the Shell: $(tr -d '\r' <<<"$allowed")" >&2 ;;
+esac
+
+# Nothing about the TV's own home screen is touched until the Shell is seen to run on this TV, and to keep running.
+# am start warns, and succeeds, when the Shell is already in front; it says Error when it can't start it, and
+# not every Android then exits non-zero.
+if ! started=$(tv am start -n "$PACKAGE/.MainActivity" 2>&1) || grep -q '^Error' <<<"$started"; then
+  echo "The Shell didn't start, so the TV keeps its own home screen: $(tr -d '\r' <<<"$started")" >&2
+  exit 1
+fi
+shell_pid() { tv pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true; }
+sleep 3; pid=$(shell_pid)
+sleep 5
+if [ -z "$pid" ] || [ "$(shell_pid)" != "$pid" ] || [[ "$(tv dumpsys window windows 2>/dev/null || true)" == *ShellRescue* ]]; then
+  echo "The Shell doesn't keep running on this TV, so the TV keeps its own home screen" >&2
+  exit 1
+fi
+
+if [ -z "$REPLACE_HOME" ] && [ "$(home_opens)" != "$PACKAGE" ]; then
+  service_on
+  if ! service_is_on; then
+    echo "WARNING: the TV didn't let the Home button be set up. Try it on the TV, in the Shell's Settings under Home button." >&2
+    exit 0
+  fi
+  echo "The Home button opens the Shell. The TV keeps its own home screen: hold Home for it."
+  exit 0
+fi
+
+# Where Android lets the Shell be chosen as the home screen, nothing needs disabling, and uninstalling the Shell gives Home
+# back by itself. Most TVs' own home screens outrank any choice, and only those are disabled.
+[ "$(home_opens)" = "$PACKAGE" ] || tv cmd package set-home-activity --user 0 "$PACKAGE/.MainActivity" >/dev/null 2>&1 || true
+turned_off=""
+if [ "$(home_opens)" != "$PACKAGE" ]; then
+  disabled=$(launchers_where -d)
+  for p in $(launchers_where); do
+    grep -qxF "$p" <<<"$disabled" && continue
+    turned_off="$turned_off $p"
+    tv pm disable-user --user 0 "$p" >/dev/null || true
+  done
+fi
+home=$(home_opens)
+if [ "$home" != "$PACKAGE" ]; then
+  # Never leave a TV half done: with neither home screen it would have nothing to show.
+  for p in $turned_off; do tv pm enable "$p" >/dev/null; done
+  echo "WARNING: Home opens ${home:-nothing}, not the Shell, so the TV's own home screen was left as it was. Without --replace-home the Home button can open the Shell all the same." >&2
+  exit 0
+fi
+service_off  # Home has no need of it now
+echo "Home opens the Shell"
+if [ -n "$(launchers_where -d)" ]; then
+  echo "The TV's own home screen is turned off, not removed. Before uninstalling the Shell, bring it back: ./tv-setup <tv> --undo, or in the Shell's Settings, under Home button."
+fi

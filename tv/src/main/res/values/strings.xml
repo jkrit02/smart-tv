@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown in the TV's accessibility settings, before the viewer turns the service on. -->
+    <string name="home_button">Shell Home button</string>
+    <string name="home_button_service">Makes the Home button open Shell. It can\'t read what\'s on the screen, and nothing leaves the TV. Hold Home for the TV\'s own home screen.</string>
+    <!-- Shown by the TV itself, in its Accessibility settings, where the viewer allows the Sleep Timer. -->
+    <string name="sleep_timer">Shell sleep timer</string>
+    <string name="sleep_timer_description">Lets the Shell turn the TV off when its sleep timer runs out, whatever is on screen. It can\'t read the screen or what you type.</string>
+</resources>
