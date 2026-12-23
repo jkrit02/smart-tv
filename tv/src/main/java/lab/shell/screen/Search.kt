@@ -29,7 +29,7 @@ const val MAX_SEARCH_TERM = 60
  */
 internal fun searchTiles(search: Search, apps: List<InstalledApp>, jellyfinConnected: Boolean): List<Tile> {
     if (search.term.isBlank()) {
-        val detail = if (jellyfinConnected) "OK to type the name of a film, show or app" else "OK to type the name of an app. Connect Jellyfin in Settings to find films and shows too"
+        val detail = if (jellyfinConnected) "OK to type the name of a movie, show or app" else "OK to type the name of an app. Connect Jellyfin in Settings to find movies and shows too"
         return listOf(Tile.SearchBox("", detail))
     }
     val found = appsNamed(search.term, apps).map { Tile.Launch(LaunchTile(it.label, Destination.App(it.packageName))) } +
@@ -42,7 +42,7 @@ internal fun searchTiles(search: Search, apps: List<InstalledApp>, jellyfinConne
     val detail = when (search.library) {
         LibrarySearch.Looking -> "Searching Jellyfin"
         LibrarySearch.Failed -> "$count. Jellyfin didn't answer, so only apps were searched"
-        LibrarySearch.NotConnected -> "$count. Connect Jellyfin in Settings to find films and shows too"
+        LibrarySearch.NotConnected -> "$count. Connect Jellyfin in Settings to find movies and shows too"
         is LibrarySearch.Found -> "$count. OK to search for something else"
     }
     return listOf(Tile.SearchBox(search.term, detail)) + found

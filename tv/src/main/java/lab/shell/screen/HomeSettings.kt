@@ -76,7 +76,7 @@ internal fun HomeSettings.settingTiles(settings: ShellSettings, theme: Tile.Them
         "Continue Watching", if (settings.continueWatchingOnHome) "On Home" else "In Watch", "Where to show it",
         Opening.ChangeSettings(settings.copy(continueWatchingOnHome = !settings.continueWatchingOnHome)), group = SettingsGroup.Home,
     ),
-    link(SettingsPage.Jellyfin, jellyfin?.serverName ?: "Not connected", "Your films and shows", SettingsGroup.Home),
+    link(SettingsPage.Jellyfin, jellyfin?.serverName ?: "Not connected", "Your movies and shows", SettingsGroup.Home),
     link(SettingsPage.SleepTimer, sleepTimer.minutesLeft?.let { "$it min left" } ?: "Off", "Turns the TV off after a while", SettingsGroup.App)
         .takeIf { sleepTimer.isPossible },
     Tile.Setting("TV name", settings.tvName ?: UNNAMED_TV, "Shown under the clock", Opening.NameTv(settings.tvName ?: UNNAMED_TV), group = SettingsGroup.App),

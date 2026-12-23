@@ -14,7 +14,7 @@ import org.junit.Test
 /** The Search Section: a box to type in, and what was found on the TV and in Jellyfin. */
 class SearchTest {
     private val apps = listOf("YouTube", "Jellyfin", "Disney+", "Pokémon TV", "Apple TV", "TV Guide").map { InstalledApp(PackageName(it), it) }
-    private val interstellar = FoundItem(JellyfinItemId("f1"), "Interstellar", "Film · 2014")
+    private val interstellar = FoundItem(JellyfinItemId("f1"), "Interstellar", "Movie · 2014")
     private val home = HomeState(HomeDocument(HomeContent(emptyList()), defaultArtwork = Artwork("tile", "backdrop")))
     private val connected = HomeSettings(jellyfin = JellyfinConnection("http://jellyfin", "Jellyfin", "u", "sam", "token"))
 
@@ -33,14 +33,14 @@ class SearchTest {
         val screen = screen(Search())
 
         assertEquals(listOf(Opening.TypeSearch), screen.contentPane.map { it.opens })
-        assertEquals(Heading("Search", "OK to type the name of a film, show or app"), screen.heading)
+        assertEquals(Heading("Search", "OK to type the name of a movie, show or app"), screen.heading)
     }
 
     @Test
     fun `without a Jellyfin the box says what connecting one adds`() {
         val screen = screen(Search(), homeSettings = HomeSettings())
 
-        assertEquals("OK to type the name of an app. Connect Jellyfin in Settings to find films and shows too", screen.heading.detail)
+        assertEquals("OK to type the name of an app. Connect Jellyfin in Settings to find movies and shows too", screen.heading.detail)
     }
 
     @Test
@@ -85,7 +85,7 @@ class SearchTest {
         val screen = screen(Search("inter", LibrarySearch.Found(listOf(interstellar))), focusTile("found:f1"))
 
         assertEquals(Focus.OnTile(Section.Search, "found:f1"), screen.focus)
-        assertEquals(Heading("Interstellar", "Film · 2014"), screen.heading)
+        assertEquals(Heading("Interstellar", "Movie · 2014"), screen.heading)
         assertEquals(Backdrop.Image("backdrop"), screen.backdrop)
     }
 }

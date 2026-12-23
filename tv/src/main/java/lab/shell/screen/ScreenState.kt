@@ -105,7 +105,7 @@ sealed interface Tile {
         val progress: Float get() = item.progress.coerceIn(0f, 1f)
     }
 
-    /** A film or series in one of Watch's Library Rows; choosing it opens its page in the Jellyfin App. */
+    /** A movie or series in one of Watch's Library Rows; choosing it opens its page in the Jellyfin App. */
     data class InLibrary(val poster: Poster) : Tile {
         override val key: String get() = "library:" + poster.jellyfinItemId.value
         override val artwork: Artwork? get() = poster.artwork
@@ -172,7 +172,7 @@ sealed interface Tile {
         override val artwork: Artwork? get() = null
     }
 
-    /** A film or show that Search found; choosing it opens its page in the Jellyfin App. */
+    /** A movie or show that Search found; choosing it opens its page in the Jellyfin App. */
     data class Found(val item: FoundItem) : Tile {
         override val key: String get() = "found:${item.jellyfinItemId.value}"
         override val artwork: Artwork? get() = null
@@ -243,7 +243,7 @@ sealed interface Opening {
     /** An App or an Input, full-screen. */
     data class FullScreen(val destination: Destination) : Opening
 
-    /** The page of a Continue Watching item, or of a Poster's or a found film or series, in the Jellyfin App. */
+    /** The page of a Continue Watching item, or of a Poster's or a found movie or series, in the Jellyfin App. */
     data class InJellyfin(val item: JellyfinItemId) : Opening
 
     /**
@@ -423,7 +423,7 @@ data class ViewerState(
 
 private fun placeholderMessage(section: Section) = when (section) {
     Section.Home -> "No Launch Tiles are set up yet"
-    Section.Watch -> "New films and shows on your Jellyfin will show here"
+    Section.Watch -> "New movies and shows on your Jellyfin will show here"
     Section.Apps -> "No Apps found on the TV"
     // Never drawn: there's always the box to type in, and there are always settings.
     Section.Search -> "Nothing to search"
@@ -509,9 +509,9 @@ private fun watchRows(document: HomeDocument?, notOnHome: List<Tile>, settings: 
 /** The name of a Library Row, in the viewer's words. */
 private val LibraryRowKind.title: String
     get() = when (this) {
-        LibraryRowKind.NewFilms -> "New films"
+        LibraryRowKind.NewFilms -> "New movies"
         LibraryRowKind.NewShows -> "New shows and episodes"
-        LibraryRowKind.UnseenFilms -> "Films you haven't seen"
+        LibraryRowKind.UnseenFilms -> "Movies you haven't seen"
     }
 
 /** The item open on the shelf these make: the one last focused, or else the first. */

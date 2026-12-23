@@ -41,7 +41,7 @@ One of the destinations listed in the Sidebar (Home, Watch, Apps, Search, Settin
 _Avoid_: Tab, page, category, menu item
 
 **Search**:
-The Section that finds films and shows in the viewer's Jellyfin, and Apps on the TV, by name. Choosing a film or show opens its page in the Jellyfin App.
+The Section that finds movies and shows in the viewer's Jellyfin, and Apps on the TV, by name. Choosing a movie or show opens its page in the Jellyfin App.
 _Avoid_: Find, browse
 
 **Settings**:
@@ -113,9 +113,9 @@ The partly watched Jellyfin items and the next episode of each series being watc
 _Avoid_: Up next, recents
 
 **Library Row**:
-One of the Watch Section's lines of Posters, for finding something to watch in Jellyfin: the unwatched films last added, the series with episodes to watch that last had one added, and other unwatched films, picked anew each day. What's in Continue Watching is in none of them.
+One of the Watch Section's lines of Posters, for finding something to watch in Jellyfin: the unwatched movies last added, the series with episodes to watch that last had one added, and other unwatched movies, picked anew each day. What's in Continue Watching is in none of them.
 _Avoid_: Shelf, carousel, category, recommendations
 
 **Poster**:
-A film or series in a Library Row, drawn upright with its cover. Choosing one opens its page in the Jellyfin App.
+A movie or series in a Library Row, drawn upright with its cover. Choosing one opens its page in the Jellyfin App.
 _Avoid_: Card, cover (as the item)
