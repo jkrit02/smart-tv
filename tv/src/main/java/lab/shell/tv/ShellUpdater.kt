@@ -13,7 +13,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.core.content.pm.PackageInfoCompat
-import lab.shell.MainActivity
 import lab.shell.document.ShellRelease
 import lab.shell.screen.InstalledShell
 import lab.shell.screen.UpdateStatus
@@ -144,7 +143,7 @@ class UpdatedReceiver : BroadcastReceiver() {
         val installer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) pm.getInstallSourceInfo(context.packageName).installingPackageName
         else pm.getInstallerPackageName(context.packageName)
         if (installer != context.packageName) return
-        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        openShell(context)
     }
 }
 

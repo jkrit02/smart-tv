@@ -13,7 +13,6 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
-import lab.shell.MainActivity
 import java.io.File
 
 /**
@@ -67,7 +66,7 @@ class HomeButtonService : AccessibilityService() {
         }
         // Not whenever it starts: an update restarts it too, maybe while somebody is watching something.
         val isAwaited = HomeButtonSwitch.takeAwaited(this)
-        if ((isFirstSinceTvStarted() || isAwaited) && !startGuard.isFailing) openShell()
+        if ((isFirstSinceTvStarted() || isAwaited) && !startGuard.isFailing) openShell(this)
     }
 
     /** Whether the TV has been started since this last ran. */
@@ -91,7 +90,7 @@ class HomeButtonService : AccessibilityService() {
                 handler.removeCallbacks(held)
                 if (isPressing && !wasHeld) {
                     presses.pressed()
-                    openShell()
+                    openShell(this)
                 }
                 return isPressing.also { isPressing = false }
             }
@@ -103,19 +102,13 @@ class HomeButtonService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val home = tvHome ?: return
         if (event.packageName != home.packageName || event.className != home.className) return
-        if (!startGuard.isFailing && presses.tvHomeShown(SystemClock.elapsedRealtime())) openShell()
+        if (!startGuard.isFailing && presses.tvHomeShown(SystemClock.elapsedRealtime())) openShell(this)
     }
 
     private fun showTvHome() {
         presses.wantsTvHome()
         openTvHome(this)
     }
-
-    /** As the TV's list of Apps opens it: asked for as a home screen, Android would keep a second Shell beside that one. */
-    private fun openShell() = startActivity(
-        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
 
     override fun onInterrupt() = Unit
 

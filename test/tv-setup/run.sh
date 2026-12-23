@@ -144,6 +144,10 @@ fresh_tv; run 10.0.0.5
 want_call "shell am start -n lab.shell/.MainActivity"; want_no_call "compile"
 done_test "the Shell is launched even when nothing is installed"
 
+fresh_tv; echo package:com.google.android.tvlauncher > "$FAKE_TV/disabled"; run 10.0.0.5
+want_code 0; want_call "shell am start -a android.intent.action.MAIN -c android.intent.category.HOME"; want_no_call "am start -n"
+done_test "a Shell that is the home screen is launched as one, so that Home doesn't open a second"
+
 fresh_tv; echo speed-profile > "$FAKE_TV/compiled"; run 10.0.0.5
 want_code 0; want_no_call "install"; want_call "shell cmd package compile -m speed -f lab.shell"
 done_test "a Shell already there but not compiled ahead of time is compiled, without reinstalling"
@@ -304,6 +308,12 @@ want_code 0; want_out "Warm-up run"; want_out "WITHIN BUDGET"; want_out "Compile
 budget 10.0.0.5 --runs 1
 want_code 0; grep -q "Warm-up run" <<<"$out" && problems+="  a second warm-up of the same install"$'\n'
 done_test "budget-check.sh measures the installed Shell, warming up once per install of it on each TV"
+
+fresh_tv; echo package:com.google.android.tvlauncher > "$FAKE_TV/disabled"
+out="$(cd "$WORK" && OUT="$FAKE_TV/out" "$BUDGET" 10.0.0.5 --runs 1 2>&1)"; code=$?
+want_code 0; want_call "am force-stop lab.shell"
+want_call "shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME"; want_no_call "lab.shell/.MainActivity"
+done_test "budget-check.sh starts a Shell that is the home screen as one"
 
 fresh_tv; : > "$FAKE_TV/serial"; budget --mac 02:00:00:AA:BB:CC --runs 1
 want_code 0; [ -e "$XDG_STATE_HOME/smart-tv/budget-check-020000aabbcc" ] || problems+="  no warm-up marker by the MAC"$'\n'
