@@ -42,7 +42,7 @@ class Library<A : Any>(
     private var pickedOn: LocalDate? = null
 
     /**
-     * The latest Library Rows that have anything in them. What's in [watching] is in none of them, nor is any film in two:
+     * The latest Library Rows that have anything in them. What's in [watching] is in none of them, nor is any movie in two:
      * they're for finding something else to watch.
      */
     fun rows(watching: List<WatchedItem<A>>): List<FoundRow<A>> {
@@ -118,7 +118,7 @@ class Library<A : Any>(
         )
     }
 
-    /** E.g. "2014 · 2 h 49 min" for a film, "2022 · 3 episodes to watch" for a series. */
+    /** E.g. "2014 · 2 h 49 min" for a movie, "2022 · 3 episodes to watch" for a series. */
     private val JellyfinItem.detail: String
         get() {
             val toWatch = userData?.unplayedItemCount

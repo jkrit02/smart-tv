@@ -33,7 +33,7 @@ class SearchingTest {
         searching.search(" Amélie & co ", connection)
         assertEquals(Search("Amélie & co", LibrarySearch.Looking), searching.search.value)
 
-        assertEquals(Search("Amélie & co", LibrarySearch.Found(listOf(FoundItem(JellyfinItemId("f1"), "Amélie", "Film · 2001")))), searching.done())
+        assertEquals(Search("Amélie & co", LibrarySearch.Found(listOf(FoundItem(JellyfinItemId("f1"), "Amélie", "Movie · 2001")))), searching.done())
         val asked = jellyfin.requests.single()
         assertEquals(true, "userId=u1&searchTerm=Am%C3%A9lie+%26+co&" in asked)
     }
@@ -67,7 +67,7 @@ class SearchingTest {
         val slow = CountDownLatch(1)
         val searching = Searching(this, warnings::add, find = { _, term ->
             if (term == "first") slow.await()
-            listOf(FoundItem(JellyfinItemId(term), term, "Film"))
+            listOf(FoundItem(JellyfinItemId(term), term, "Movie"))
         })
         searching.search("first", connection)
         yield()
@@ -77,6 +77,6 @@ class SearchingTest {
         repeat(100) { yield() }
 
         assertEquals("second", searching.search.value.term)
-        assertEquals(LibrarySearch.Found(listOf(FoundItem(JellyfinItemId("second"), "second", "Film"))), searching.search.value.library)
+        assertEquals(LibrarySearch.Found(listOf(FoundItem(JellyfinItemId("second"), "second", "Movie"))), searching.search.value.library)
     }
 }

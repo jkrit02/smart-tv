@@ -27,7 +27,7 @@ fun open(context: Context, destination: Destination) {
 }
 
 /**
- * Opens the page of [item], such as a Continue Watching item or a Poster's film or series, in the Jellyfin App, which has its Resume button. The App's only
+ * Opens the page of [item], such as a Continue Watching item or a Poster's movie or series, in the Jellyfin App, which has its Resume button. The App's only
  * entry point for an item from outside is its exported StartupActivity, given the item id as the `ItemId`
  * extra; nothing it exports resumes playback directly.
  */

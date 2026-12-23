@@ -1,10 +1,10 @@
 package lab.shell.document
 
-/** One film's or series' wide art, sharp, for the Screensaver: its [title] and the image as Jellyfin sent it. */
+/** One movie's or series' wide art, sharp, for the Screensaver: its [title] and the image as Jellyfin sent it. */
 class LibraryPicture(val title: String, val bytes: ByteArray)
 
 /**
- * Art from the Jellyfin library of [settings]' user, one film or series after another, in an order Jellyfin shuffles. Only
+ * Art from the Jellyfin library of [settings]' user, one movie or series after another, in an order Jellyfin shuffles. Only
  * what that user may see is in it. Jellyfin is asked through [http], and only when a picture is asked for; [warn] is told,
  * for the log, of whatever it couldn't give. It's used from one thread at a time.
  */
