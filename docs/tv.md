@@ -100,6 +100,8 @@ The TV can be connected to one server, for Continue Watching, Watch, Search and 
 - **Jellyfin**: choose a server found on your network, or type its address. The TV shows a code: in Jellyfin on your phone or computer, open your profile, then Quick Connect, and enter it.
 - **Plex**: choose **Sign in**. The TV shows a code: go to [plex.tv/link](https://plex.tv/link) on your phone or computer and enter it. If you can use several servers, choose one.
 
+Plex support is new. It has been tried with a stand-in server, but not yet with a real one or with the Plex app. If something doesn't work, please [report it](https://github.com/jkrit02/smart-tv/issues), with your Plex app's version if a title doesn't open.
+
 For Plex:
 
 - Continue Watching is Plex's own, so how long a title stays there is set on the server, under **Library**.
