@@ -90,19 +90,19 @@ data class HomeContent(
     val continueWatchingShown: Int = 0,
 )
 
-/** What Jellyfin has for the TV: Continue Watching, which Home shows first, and the Library Rows of the Watch Section. */
+/** What the viewer's Media Server has for the TV: Continue Watching, which Home shows first, and the Library Rows of the Watch Section. */
 data class WatchContent(
     val continueWatching: List<ContinueWatchingItem> = emptyList(),
     /** In the order they're shown, each with something in it. */
     val libraryRows: List<LibraryRow> = emptyList(),
 )
 
-/** One Library Row: some of the movies or series in Jellyfin that the viewer isn't watching yet. */
+/** One Library Row: some of the movies or series on the Media Server that the viewer isn't watching yet. */
 data class LibraryRow(val kind: LibraryRowKind, val posters: List<Poster>)
 
 /** The Library Rows there are, in the order Watch shows them. */
 enum class LibraryRowKind {
-    /** The unwatched movies last added to Jellyfin. */
+    /** The unwatched movies last added to the Media Server. */
     NewFilms,
     /** The series with something unwatched that last had an episode added. */
     NewShows,
@@ -112,7 +112,7 @@ enum class LibraryRowKind {
 
 /** A movie or series in a Library Row. */
 data class Poster(
-    val jellyfinItemId: JellyfinItemId,
+    val mediaItemId: MediaItemId,
     val title: String,
     /** E.g. "2014 · 2 h 49 min". */
     val detail: String,
@@ -120,10 +120,12 @@ data class Poster(
     val hasCover: Boolean,
     /** Its tile image, upright, and Backdrop, or null until they're named. */
     val artwork: Artwork? = null,
+    /** The show it is, or null for a movie. */
+    val show: MediaItemId? = null,
 )
 
 data class ContinueWatchingItem(
-    val jellyfinItemId: JellyfinItemId,
+    val mediaItemId: MediaItemId,
     val title: String,
     /** E.g. "S2 · E5 — 18 min left". */
     val detail: String,
@@ -131,6 +133,8 @@ data class ContinueWatchingItem(
     val progress: Float,
     /** Its tile image and Backdrop, or null until they're named. */
     val artwork: Artwork? = null,
+    /** For an episode, the show it's of. */
+    val show: MediaItemId? = null,
 )
 
 /** A large, focusable item that opens one destination full-screen. */
@@ -171,6 +175,6 @@ value class ThemeName(val value: String) {
     }
 }
 
-/** The id Jellyfin gives one of its items, so the Jellyfin App can open it. */
+/** The id the Media Server gives one of its items, so its App can open it. */
 @JvmInline
-value class JellyfinItemId(val value: String)
+value class MediaItemId(val value: String)

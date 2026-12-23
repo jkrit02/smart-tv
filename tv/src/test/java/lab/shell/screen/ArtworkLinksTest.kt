@@ -2,7 +2,7 @@ package lab.shell.screen
 
 import lab.shell.document.Artwork
 import lab.shell.document.ContinueWatchingItem
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.WatchContent
 import lab.shell.document.Destination
 import lab.shell.document.HomeContent
@@ -41,9 +41,9 @@ class ArtworkLinksTest {
             home = HomeContent(emptyList(), continueWatchingShown = 1),
             watch = WatchContent(
                 listOf(
-                    ContinueWatchingItem(JellyfinItemId("a1"), "Severance", "S2 · E5 — 18 min left", 0.6f, Artwork("/artwork/a/tile.png", "/artwork/a/backdrop.png")),
-                    ContinueWatchingItem(JellyfinItemId("b2"), "Andor", "S1 · E3 — 31 min left", 0.25f, Artwork("/artwork/b/tile.png", "/artwork/b/backdrop.png")),
-                    ContinueWatchingItem(JellyfinItemId("c3"), "Plain", "1 h left", 0.1f),
+                    ContinueWatchingItem(MediaItemId("a1"), "Severance", "S2 · E5 — 18 min left", 0.6f, Artwork("/artwork/a/tile.png", "/artwork/a/backdrop.png")),
+                    ContinueWatchingItem(MediaItemId("b2"), "Andor", "S1 · E3 — 31 min left", 0.25f, Artwork("/artwork/b/tile.png", "/artwork/b/backdrop.png")),
+                    ContinueWatchingItem(MediaItemId("c3"), "Plain", "1 h left", 0.1f),
                 ),
             ),
         )

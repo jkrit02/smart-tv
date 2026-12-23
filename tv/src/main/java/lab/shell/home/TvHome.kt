@@ -28,7 +28,6 @@ import lab.shell.document.ThemeName
 import lab.shell.document.WatchContent
 import lab.shell.document.ArtworkSource
 import lab.shell.document.ContinueWatching
-import lab.shell.document.JellyfinSettings
 import lab.shell.document.ThemedArtwork
 import lab.shell.document.WatchedItem
 import lab.shell.screen.HomeState
@@ -36,13 +35,13 @@ import lab.shell.screen.Section
 import java.io.File
 
 /**
- * Builds the TV's home document (ADR-0006), from the Launch Tiles chosen on the TV, the Themes in the APK and a Jellyfin the
+ * Builds the TV's home document (ADR-0006), from the Launch Tiles chosen on the TV, the Themes in the APK and a Media Server the
  * TV may be connected to, and makes its artwork.
  * [onChange] is called, off the main thread, when there's something new for the next document. It's used from the main thread.
  */
 class TvHome(private val context: Context, private val scope: CoroutineScope, private val onChange: () -> Unit) {
     private val launchTilesStore = LaunchTilesStore(context)
-    private val jellyfinStore = JellyfinConnectionStore(context)
+    private val mediaServerStore = MediaServerConnectionStore(context)
     private val themes = BundledThemes(context.assets)
     private val artwork = TvArtworkFiles(File(context.cacheDir, "artwork"))
     private val releases = PublicReleases(log = { Log.i("Shell", it) })
@@ -53,8 +52,8 @@ class TvHome(private val context: Context, private val scope: CoroutineScope, pr
     var chosenTiles: List<String>? by mutableStateOf(launchTilesStore.load())
         private set
 
-    /** The Jellyfin the TV is connected to, or null for none. */
-    var jellyfin: JellyfinConnection? by mutableStateOf(jellyfinStore.load())
+    /** The Media Server the TV is connected to, or null for none. */
+    var mediaServer: MediaServerConnection? by mutableStateOf(mediaServerStore.load())
         private set
 
     /** Adds the Launch Tile [key], or takes it away. */
@@ -63,10 +62,10 @@ class TvHome(private val context: Context, private val scope: CoroutineScope, pr
         onChange()
     }
 
-    /** Connects the TV to [connection]'s Jellyfin, or with null disconnects it, which forgets its token. */
-    fun connect(connection: JellyfinConnection?) {
-        jellyfin = connection
-        jellyfinStore.save(connection)
+    /** Connects the TV to [connection]'s server, or with null disconnects it, which forgets its token. */
+    fun connect(connection: MediaServerConnection?) {
+        mediaServer = connection
+        mediaServerStore.save(connection)
         watching?.stop()
         watching = null
         screensaver = null
@@ -75,10 +74,10 @@ class TvHome(private val context: Context, private val scope: CoroutineScope, pr
 
     /** The home document as it is now, in the Theme [theme] if there's one by that name. It waits on no network. */
     suspend fun document(theme: ThemeName?, onTheTv: OnTheTv): HomeState {
-        val connection = jellyfin
-        val jellyfin = connection?.let { watching ?: Watching(it).also { new -> watching = new } }
-        val watched = jellyfin?.items().orEmpty()
-        val library = jellyfin?.rows(watched).orEmpty()
+        val connection = mediaServer
+        val server = connection?.let { watching ?: Watching(it).also { new -> watching = new } }
+        val watched = server?.items().orEmpty()
+        val library = server?.rows(watched).orEmpty()
         val chosen = chosenTiles
         return withContext(Dispatchers.Default) {
             val chosenTheme = themes.of(theme)
@@ -119,14 +118,14 @@ class TvHome(private val context: Context, private val scope: CoroutineScope, pr
     /** The image at [link] in the last [document], made if it hasn't been, or null if it can't be. */
     suspend fun loadArtwork(link: String): ImageBitmap? = artwork.load(link)?.asImageBitmap()?.also { it.prepareToDraw() }
 
-    /** The Screensaver's next picture, or null for none, as with no Jellyfin connected. */
+    /** The Screensaver's next picture, or null for none, as with no Media Server connected. */
     suspend fun nextScreensaverPicture(): ScreensaverPicture? =
-        jellyfin?.let { (screensaver ?: ScreensaverArt(it).also { new -> screensaver = new }).next() }
+        mediaServer?.let { (screensaver ?: ScreensaverArt(it).also { new -> screensaver = new }).next() }
 
-    /** Continue Watching and the Library Rows from [connection]'s Jellyfin, polled while the document is asked for, so only while the Shell is seen. */
-    private inner class Watching(connection: JellyfinConnection) {
+    /** Continue Watching and the Library Rows from [connection]'s server, polled while the document is asked for, so only while the Shell is seen. */
+    private inner class Watching(connection: MediaServerConnection) {
         private val job = SupervisorJob(scope.coroutineContext[Job])
-        private val settings = JellyfinSettings(connection.url, token = connection.token, userId = connection.userId)
+        private val settings = connection.settings()
         private val http = AndroidHttpGet(settings.url, settings.timeout)
         private val continueWatching = ContinueWatching(
             settings,
@@ -156,7 +155,7 @@ private fun undecoded(bytes: ByteArray): TvArt? {
 }
 
 /**
- * The home document, and the Sections there's nothing for. [watch] is null with no Jellyfin connected: there's then no
+ * The home document, and the Sections there's nothing for. [watch] is null with no Media Server connected: there's then no
  * Watch Section.
  */
 internal fun homeState(

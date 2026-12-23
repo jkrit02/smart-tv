@@ -4,7 +4,7 @@ import lab.shell.document.Artwork
 import lab.shell.document.ContinueWatchingItem
 import lab.shell.document.HomeContent
 import lab.shell.document.HomeDocument
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.LibraryRow
 import lab.shell.document.LibraryRowKind
 import lab.shell.document.Poster
@@ -14,10 +14,10 @@ import org.junit.Test
 
 /** Watch is for finding something to watch: rows of what's on Jellyfin, not Home's Continue Watching again. */
 class WatchTest {
-    private val dune = Poster(JellyfinItemId("d"), "Dune", "2021 · 2 h 35 min", hasCover = true, Artwork("/artwork/d/poster.png", "/artwork/d/backdrop.png"))
-    private val andor = Poster(JellyfinItemId("a"), "Andor", "2022 · 3 episodes to watch", hasCover = true)
-    private val severance = ContinueWatchingItem(JellyfinItemId("s"), "Severance", "S2 · E5 — 18 min left", 0.6f)
-    private val slowHorses = ContinueWatchingItem(JellyfinItemId("h"), "Slow Horses", "S1 · E2 — 40 min left", 0.2f)
+    private val dune = Poster(MediaItemId("d"), "Dune", "2021 · 2 h 35 min", hasCover = true, Artwork("/artwork/d/poster.png", "/artwork/d/backdrop.png"))
+    private val andor = Poster(MediaItemId("a"), "Andor", "2022 · 3 episodes to watch", hasCover = true)
+    private val severance = ContinueWatchingItem(MediaItemId("s"), "Severance", "S2 · E5 — 18 min left", 0.6f)
+    private val slowHorses = ContinueWatchingItem(MediaItemId("h"), "Slow Horses", "S1 · E2 — 40 min left", 0.2f)
     private val library = listOf(LibraryRow(LibraryRowKind.NewFilms, listOf(dune)), LibraryRow(LibraryRowKind.NewShows, listOf(andor)))
 
     private fun watch(shownOnHome: Int, settings: ShellSettings = ShellSettings(), rows: List<LibraryRow> = library, vararg actions: ViewerAction): Screen {
@@ -59,7 +59,7 @@ class WatchTest {
         assertEquals(Focus.OnTile(Section.Watch, "library:d"), screen.focus)
         assertEquals(Heading("Dune", "2021 · 2 h 35 min"), screen.heading)
         assertEquals(Backdrop.Image("/artwork/d/backdrop.png"), screen.backdrop)
-        assertEquals(Opening.InJellyfin(JellyfinItemId("d")), screen.contentPane.first().opens)
+        assertEquals(Opening.InMediaApp(MediaItemId("d")), screen.contentPane.first().opens)
     }
 
     @Test

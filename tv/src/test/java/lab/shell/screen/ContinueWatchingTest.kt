@@ -5,7 +5,7 @@ import lab.shell.document.ContinueWatchingItem
 import lab.shell.document.Destination
 import lab.shell.document.HomeContent
 import lab.shell.document.HomeDocument
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.LaunchTile
 import lab.shell.document.PackageName
 import lab.shell.document.WatchContent
@@ -115,7 +115,7 @@ class ContinueWatchingTest {
     }
 
     private fun item(id: String, title: String, detail: String, progress: Float) =
-        ContinueWatchingItem(JellyfinItemId(id), title, detail, progress, Artwork("/artwork/$id/tile.png", "/artwork/$id/backdrop.png"))
+        ContinueWatchingItem(MediaItemId(id), title, detail, progress, Artwork("/artwork/$id/tile.png", "/artwork/$id/backdrop.png"))
 
     private val offHome = ShellSettings(continueWatchingOnHome = false)
 

@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 class LibraryArtTest {
     private val jellyfin = FakeJellyfin()
     private val warnings = mutableListOf<String>()
-    private val art = LibraryArt(JellyfinSettings("http://192.168.1.5:8096", FakeJellyfin.TOKEN, FakeJellyfin.USER_ID), jellyfin) { warnings += it }
+    private val art = LibraryArt(MediaServerSettings(MediaServerKind.Jellyfin, "http://192.168.1.5:8096", FakeJellyfin.TOKEN, FakeJellyfin.USER_ID), jellyfin) { warnings += it }
 
     private fun film(id: String, name: String, image: String? = "image of $name"): String {
         if (image != null) jellyfin.images["$id/Backdrop"] = image

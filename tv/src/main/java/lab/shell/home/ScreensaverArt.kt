@@ -11,15 +11,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import lab.shell.document.JellyfinSettings
 import lab.shell.document.LibraryArt
 
 /** One movie's or series' art, ready for the Screensaver to draw across the whole screen. */
 class ScreensaverPicture(val title: String, val image: ImageBitmap)
 
 /** The Screensaver's pictures from [connection]'s library. */
-internal class ScreensaverArt(connection: JellyfinConnection) {
-    private val settings = JellyfinSettings(connection.url, token = connection.token, userId = connection.userId)
+internal class ScreensaverArt(connection: MediaServerConnection) {
+    private val settings = connection.settings()
     private val library = LibraryArt(settings, AndroidHttpGet(settings.url, settings.timeout)) { Log.w("Shell", it) }
 
     // One thread at a time, as LibraryArt needs, even if an earlier call was given up on.

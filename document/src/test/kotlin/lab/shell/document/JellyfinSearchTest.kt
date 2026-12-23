@@ -16,10 +16,10 @@ class JellyfinSearchTest {
             ]}""".toByteArray()
         }
 
-        val found = searchJellyfin(JellyfinSettings("http://jellyfin", token = "t", userId = "u"), http, "sever ed&x")
+        val found = searchMediaServer(MediaServerSettings(MediaServerKind.Jellyfin, "http://jellyfin", token = "t", userId = "u"), http, "sever ed&x")
 
         assertEquals(
-            listOf(FoundItem(JellyfinItemId("a"), "Severance", "Show · 2022"), FoundItem(JellyfinItemId("b"), "The Severed Sun", "Movie")),
+            listOf(FoundItem(MediaItemId("a"), "Severance", "Show · 2022", show = MediaItemId("a")), FoundItem(MediaItemId("b"), "The Severed Sun", "Movie")),
             found,
         )
         val query = asked.substringAfter("/Items?").split('&').associate { it.substringBefore('=') to it.substringAfter('=') }

@@ -30,7 +30,7 @@ class ContinueWatchingTest {
         nextUpInterval: Duration = 1.minutes,
         test: suspend CoroutineScope.(ContinueWatching<String>) -> Unit,
     ) = runBlocking {
-        val settings = JellyfinSettings(
+        val settings = MediaServerSettings(MediaServerKind.Jellyfin,
             "http://192.168.1.5:8096", FakeJellyfin.TOKEN, FakeJellyfin.USER_ID,
             pollInterval = 10.milliseconds, inUseFor = inUseFor, nextUpInterval = nextUpInterval,
         )
@@ -83,7 +83,7 @@ class ContinueWatchingTest {
                     Triple("film-1", "Interstellar", "1 h 12 min left"),
                     Triple("ep-112", "Slow Horses", "S1 · E12 — 40 min left"),
                 ),
-                items.map { Triple(it.jellyfinItemId.value, it.title, it.detail) },
+                items.map { Triple(it.mediaItemId.value, it.title, it.detail) },
             )
             listOf(0.625f, 0.574f, 0.2f).zip(items) { expected, item -> assertEquals(expected, item.progress, 0.001f, item.title) }
         }

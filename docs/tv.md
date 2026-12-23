@@ -81,17 +81,33 @@ Settings on the TV has these. The ones with an arrow open a page of their own; B
 | Home button | What it opens: the Shell, or the TV's own home screen. See [The Home button](#the-home-button) |
 | Clock | 24-hour or 12-hour |
 | Date | On shows it under the time |
-| Screensaver | After 2, 5 or 10 minutes without the remote, or off. It shows artwork from your Jellyfin with the clock, or only the clock with no Jellyfin connected. It's only over the Shell itself, not over other apps, and after an hour the TV sleeps as it always would |
+| Screensaver | After 2, 5 or 10 minutes without the remote, or off. It shows artwork from your Jellyfin or Plex with the clock, or only the clock with neither connected. It's only over the Shell itself, not over other apps, and after an hour the TV sleeps as it always would |
 | Home tiles | Chooses the apps and inputs on Home. OK adds one after the others or takes it off, so to reorder them, take them off and add them in order. Until you choose, Home has every input and the first few apps |
 | HDMI names | Names an HDMI port or other input after what's plugged in, such as "PlayStation", up to 20 characters. Blank goes back to the TV's own name for it. The name shows in this app only |
 | Continue Watching | On Home, or in Watch |
-| Jellyfin | Lists the Jellyfin servers on your network, or takes an address. The TV then shows a code: in Jellyfin on your phone or computer, open your profile, then Quick Connect, and enter it. The TV keeps the token Jellyfin gives it until you disconnect |
+| Jellyfin or Plex | Connects one server, either kind. See [below](#jellyfin-or-plex) |
 | Sleep timer | Turns the TV off in 15 minutes to 2 hours, whatever is on by then. See [below](#sleep-timer) |
 | TV name | Any name up to 20 characters. Blank goes back to "TV" |
 
 **What's new** shows what each release changed, from [the changelog](../tv/src/main/assets/CHANGELOG.md).
 
 All of these stay through updates. Uninstalling the Shell or clearing its data resets them. An app or input that's gone leaves its place on Home, and is back there if it returns. See [ADR-0008](adr/0008-settings-are-kept-on-the-tv.md).
+
+### Jellyfin or Plex
+
+The TV can be connected to one server, for Continue Watching, Watch, Search and the screensaver. Choosing a movie or show opens it in the server's own app, so install that too. The TV keeps the token the server gives it until you disconnect.
+
+- **Jellyfin**: choose a server found on your network, or type its address. The TV shows a code: in Jellyfin on your phone or computer, open your profile, then Quick Connect, and enter it.
+- **Plex**: choose **Sign in**. The TV shows a code: go to [plex.tv/link](https://plex.tv/link) on your phone or computer and enter it. If you can use several servers, choose one.
+
+For Plex:
+
+- Continue Watching is Plex's own, so how long a title stays there is set on the server, under **Library**.
+- Watch leaves out libraries that are kept off Plex's home screen.
+- In the Plex app from version 2026.19, an episode opens its show's page, not its own.
+- If the server moves to another address, disconnect and sign in again.
+
+See [ADR-0013](adr/0013-jellyfin-or-plex.md) for the design.
 
 ### Sleep timer
 
@@ -133,7 +149,7 @@ See [ADR-0007](adr/0007-tv-updates-itself-through-the-backend.md) and [ADR-0010]
 
 `./tv-setup <tv-ip> --build` builds the Shell from this checkout and installs it.
 
-A local build is signed with a debug key, so it can't replace a released version, or the other way round. `tv-setup` then offers to uninstall the Shell first, which forgets the TV's settings, its Jellyfin and its theme.
+A local build is signed with a debug key, so it can't replace a released version, or the other way round. `tv-setup` then offers to uninstall the Shell first, which forgets the TV's settings, its Jellyfin or Plex and its theme.
 
 ## Performance check
 

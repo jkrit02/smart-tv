@@ -8,14 +8,16 @@ import java.net.URL
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
-/** An answer other than a 200. */
+/** An answer other than a 200, or the 201 of a POST that made something. */
 class HttpStatusException(val status: Int, message: String) : IOException(message)
 
 /**
- * A request to [url] whose whole answer must come within [timeout], or it's an [IOException]: with [body], a POST of that
- * JSON, and otherwise a GET. It blocks.
+ * A request to [url] whose whole answer must come within [timeout], or it's an [IOException]: with [body], a POST of that,
+ * which is of type [bodyType], and otherwise a GET. It blocks.
  */
-internal fun httpRequest(url: String, timeout: Duration, headers: List<Pair<String, String>> = emptyList(), body: String? = null): ByteArray {
+internal fun httpRequest(
+    url: String, timeout: Duration, headers: List<Pair<String, String>> = emptyList(), body: String? = null, bodyType: String = "application/json",
+): ByteArray {
     val started = TimeSource.Monotonic.markNow()
     // Without its query, which may name the viewer.
     val named = url.substringBefore('?')
@@ -31,11 +33,11 @@ internal fun httpRequest(url: String, timeout: Duration, headers: List<Pair<Stri
         if (body != null) {
             connection.requestMethod = "POST"
             connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Content-Type", bodyType)
             connection.outputStream.use { it.write(body.toByteArray()) }
         }
         val status = connection.responseCode
-        if (status != HttpURLConnection.HTTP_OK) throw HttpStatusException(status, "$named answered $status")
+        if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_CREATED) throw HttpStatusException(status, "$named answered $status")
         val out = java.io.ByteArrayOutputStream()
         connection.inputStream.use { from ->
             val buffer = ByteArray(16 * 1024)

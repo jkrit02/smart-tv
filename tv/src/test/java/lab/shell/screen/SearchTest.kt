@@ -1,22 +1,23 @@
 package lab.shell.screen
 
+import lab.shell.document.MediaServerKind
 import lab.shell.document.Artwork
 import lab.shell.document.Destination
 import lab.shell.document.FoundItem
 import lab.shell.document.HomeContent
 import lab.shell.document.HomeDocument
-import lab.shell.document.JellyfinItemId
+import lab.shell.document.MediaItemId
 import lab.shell.document.PackageName
-import lab.shell.home.JellyfinConnection
+import lab.shell.home.MediaServerConnection
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** The Search Section: a box to type in, and what was found on the TV and in Jellyfin. */
 class SearchTest {
     private val apps = listOf("YouTube", "Jellyfin", "Disney+", "Pokémon TV", "Apple TV", "TV Guide").map { InstalledApp(PackageName(it), it) }
-    private val interstellar = FoundItem(JellyfinItemId("f1"), "Interstellar", "Movie · 2014")
+    private val interstellar = FoundItem(MediaItemId("f1"), "Interstellar", "Movie · 2014")
     private val home = HomeState(HomeDocument(HomeContent(emptyList()), defaultArtwork = Artwork("tile", "backdrop")))
-    private val connected = HomeSettings(jellyfin = JellyfinConnection("http://jellyfin", "Jellyfin", "u", "sam", "token"))
+    private val connected = HomeSettings(mediaServer = MediaServerConnection(MediaServerKind.Jellyfin, "http://jellyfin", "Jellyfin", "u", "sam", "token"))
 
     private fun screen(search: Search, vararg then: ViewerAction, homeSettings: HomeSettings = connected) =
         screenState(home, apps, viewerAfter(focus(Section.Search), *then, home = home), homeSettings = homeSettings, search = search)
@@ -40,7 +41,7 @@ class SearchTest {
     fun `without a Jellyfin the box says what connecting one adds`() {
         val screen = screen(Search(), homeSettings = HomeSettings())
 
-        assertEquals("OK to type the name of an app. Connect Jellyfin in Settings to find movies and shows too", screen.heading.detail)
+        assertEquals("OK to type the name of an app. Connect Jellyfin or Plex in Settings to find movies and shows too", screen.heading.detail)
     }
 
     @Test
@@ -49,7 +50,7 @@ class SearchTest {
 
         assertEquals(listOf("Apple TV", "Disney+", "Jellyfin", "Pokémon TV", "TV Guide", "YouTube", "Interstellar"), screen.found())
         assertEquals(Opening.FullScreen(Destination.App(PackageName("Apple TV"))), screen.contentPane[1].opens)
-        assertEquals(Opening.InJellyfin(JellyfinItemId("f1")), screen.contentPane.last().opens)
+        assertEquals(Opening.InMediaApp(MediaItemId("f1")), screen.contentPane.last().opens)
         assertEquals(Heading("\u201ce\u201d", "7 results. OK to search for something else"), screen.heading)
     }
 
@@ -70,9 +71,9 @@ class SearchTest {
         val failed = screen(Search("jelly", LibrarySearch.Failed))
 
         assertEquals(listOf("Jellyfin"), looking.found())
-        assertEquals("Searching Jellyfin", looking.heading.detail)
+        assertEquals("Searching for movies and shows", looking.heading.detail)
         assertEquals(listOf("Jellyfin"), failed.found())
-        assertEquals("1 result. Jellyfin didn't answer, so only apps were searched", failed.heading.detail)
+        assertEquals("1 result. Your server didn't answer, so only apps were searched", failed.heading.detail)
     }
 
     @Test

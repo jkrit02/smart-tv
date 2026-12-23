@@ -46,7 +46,7 @@ import java.util.Locale
 internal data class SaverTurn(val number: Int, val picture: ScreensaverPicture?)
 
 /**
- * The Screensaver, over the whole Shell: art from the viewer's Jellyfin, one [nextPicture] after another, with the clock. While
+ * The Screensaver, over the whole Shell: art from the viewer's Media Server, one [nextPicture] after another, with the clock. While
  * there's none it's the clock alone, over [plain] (the Default Artwork's Backdrop) or the Theme's dark colour. What's bright
  * moves at every turn, so nothing burns in.
  *

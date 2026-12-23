@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Everything done to a TV from a computer, once per TV: install the Shell, let it install its own updates (ADR-0007) and
-# have the Home button open it (ADR-0012). What's on Home, and the Jellyfin it's connected to, are
+# have the Home button open it (ADR-0012). What's on Home, and the Jellyfin or Plex it's connected to, are
 # then chosen in Settings on the TV. Running it again doesn't reinstall unless told to.
 #
 # Usage: ./tv-setup <tv> [--apk FILE | --build | --release]
@@ -145,7 +145,7 @@ if [ -n "$APK" ]; then
           *DOWNGRADE*) echo "The Shell on the TV is a later version than this one, which can't install over it." >&2 ;;
           *) echo "The Shell on the TV is signed with another key, so this one can't install over it." >&2 ;;
         esac
-        echo "Uninstalling it first forgets what it keeps on the TV: its Home tiles, its Jellyfin, its Theme and its other settings." >&2
+        echo "Uninstalling it first forgets what it keeps on the TV: its Home tiles, its Jellyfin or Plex, its Theme and its other settings." >&2
         printf 'Uninstall the Shell and install this one? [y/N] ' >&2
         read -r reply || reply=""
         case "$reply" in

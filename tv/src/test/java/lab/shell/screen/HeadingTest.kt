@@ -32,7 +32,7 @@ class HeadingTest {
     fun `a placeholder's heading is its Section, with the placeholder's message as detail`() {
         val screen = screenOn(focus(Section.Watch), focusTile("placeholder"))
 
-        assertEquals(Heading("Watch", "New movies and shows on your Jellyfin will show here"), screen.heading)
+        assertEquals(Heading("Watch", "New movies and shows will show here"), screen.heading)
     }
 
     @Test
